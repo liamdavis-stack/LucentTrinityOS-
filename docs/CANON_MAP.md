@@ -1,0 +1,45 @@
+# Canon map
+
+If this code and the I-IX canon disagree, the canon wins and the code is wrong.
+
+## Implemented
+
+| Canon or design layer | In code |
+|---|---|
+| Nature never changes, state can | `CANON` is frozen; on/off lives in `World.on` |
+| A vector's character is locked to its operator | `Vector.side` is read from the operator |
+| Asymmetry: light compounds, dark cancels | `combine`: light adds, dark carries random signs |
+| Two-door gate, four states | `Gate` |
+| RC-A1, every transition requires a receipt | `Ledger`, and `audit` rebuilds a run from it |
+| 7VEL-GOV-A2, judgment is not approval | Separate receipts for each; both doors needed to act |
+| LTO-SPINE-06, verdict follows stabilization | IX waits for `settle` clear ticks; the governor refuses changed arguments |
+| Shoebox of light and dark gas | `Kingdom`; volume is conserved, and gases never convert |
+| Dark side random, light side deterministic | Only `_dark_phase` draws random numbers |
+| Unlawful leaps, remembered | `leap_percent` feeds `memory`; in the governor, strikes |
+| Memory and momentum | Light's answer grows with `memory` |
+| Righteousness: bell curve, 80/20, never lost | Lognormal, sigma 1.6832; dark is capped at 999 of 1000 |
+| VIII resists, yields, triggers judgment, returns | `_eight` |
+| IX removes the effects, then V and VI, never VIII | `_nine`, `eliminate` |
+| Gas, liquid, solid | Ground that stays fully light resists corrosion better |
+| Holography | `World.tile` |
+| Illusion: dark claims more than it takes | `claimed` and `true` in each dark receipt |
+
+## Provisional choices, for Liam to confirm or change
+
+1. **V and VI act while "off".** Off is read as disordered, not inactive.
+2. **VIII starts on.** The later idea that VIII is forged from a besieged kingdom conflicts with
+   the canon, so the canon wins. The seat kingdom draws dark's fire instead.
+3. **VIII returns at 50% dark ground.** The threshold was left open. Below it, VIII stays off
+   but preserved.
+4. **II, III and IV share one job:** sending help with I. The canon does not separate their roles.
+5. **The council for IX** is I-IV and VII, and all five must approve.
+6. **Obstruction** is cleared from the edge inward. Clearing it first is not a separate priority.
+7. All numeric dials are tuned by hand and carry no meaning of their own.
+
+## Not in this version
+
+- **Relativity (E != mc^2):** left out. E = mc^2 is well confirmed by experiment, and nothing in
+  the model needs it changed. The idea it carries, that dark is not light's mirror image,
+  is already here as the asymmetry axiom.
+- Curved and straight wire geometry, terraforming, and clusters of clusters
+- The DOOM secret-finding agent, which would be a good first real user of the governor
