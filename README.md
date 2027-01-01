@@ -34,8 +34,7 @@ In canon, yes. Two different things cause it:
 - **VIII always returns,** and IX comes only with it.
 
 Because the ending is guaranteed, winning does not test the other axioms. `experiments/axioms.py`
-does: it removes the guarantee, then removes axioms. See `docs/ASYMMETRY_AUDIT.md`, including an
-open problem with when VIII yields.
+does: it removes the guarantee, then removes axioms. See `docs/ASYMMETRY_AUDIT.md`.
 
 The proof covers the update rule for one kingdom. That the Python follows the rule is tested,
 not proved. This is a result about the model, not evidence about the world.

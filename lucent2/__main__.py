@@ -42,10 +42,10 @@ def random_dials(rng):
     return Dials(width=rng.randint(1, 8), height=rng.randint(1, 8), seed=rng.randrange(10**9),
                  spread=rng.choice((1, 50, 200, 600, 1000, 1500)), leap_percent=rng.randint(0, 100),
                  restoration=rng.choice((0, 0, 6)), memory_gain=rng.choice((1, 1, 3)),
-                 help_strength=rng.choice((0, 0, 12)), eight_reserve=rng.choice((1, 500, 3000)),
+                 help_strength=rng.choice((0, 0, 12)), chassis=rng.choice((1, 500, 3000)),
                  return_percent=rng.randint(0, 100),
                  dark_memory=rng.choice((0, 100, 400, 2000)), turbulence=rng.choice((0, 50, 100)), sacrifice=rng.choice((0, 1)),
-                 light_limit=rng.choice((0, 0, 1, 50, 200)), blinders=rng.choice((0, 50, 100)), council_reach=rng.choice((0, 4, 16)),
+                 light_limit=rng.choice((0, 0, 1, 50, 200)), softness=rng.choice((50, 100, 150, 300)), blinders=rng.choice((0, 50, 100)), council_reach=rng.choice((0, 4, 16)),
                  settle=rng.randint(1, 5), population=10)
 
 
@@ -84,7 +84,7 @@ DARKS = (
     ("mirror of light", {"blinders": 0, "turbulence": 0, "mirror_memory": 1, "dark_unity": 100}),
 )
 NO_LIGHT = {"memory_gain": 0, "restoration": 0, "help_strength": 0, "no_finality": 1,
-            "eight_reserve": 1, "return_percent": 100, "sacrifice": 0}
+            "chassis": 1, "return_percent": 100, "sacrifice": 0}
 SETTINGS = (
     ("Light switched off", NO_LIGHT),
     ("Light as in canon, dark push 600", {}),
@@ -136,7 +136,7 @@ def council(args, _dials):
 def salience(args, _dials):
     """What sacrifice and restoration each add. Prints Markdown."""
     settings = (("Push 600, default council", {}),
-                ("Push 900, council twice the default", {"spread": 900, "council_reach": 8}),
+                ("Push 600, council twice the default", {"council_reach": 8}),
                 ("Foothold: light limited to 200, large council", {"light_limit": 200, "council_reach": 16}))
     steps = (("crisis, then tend, then retake", {"council_order": 2, "sacrifice": 0}),
              ("crisis, restoration", {"sacrifice": 0}),
@@ -155,7 +155,7 @@ def unity(args, _dials):
     print("| Light against itself | Peak dark ground | VIII forced back by lost ground |\n|---|---|---|")
     with Pool() as pool:
         for percent in (0, 5, 10, 20, 50):
-            change = {"spread": 900, "council_reach": 12, "light_discord": percent}
+            change = {"council_reach": 12, "light_discord": percent}
             rows = pool.map(_duel_run, [(s, 600, change) for s in range(args.runs)])
             print(f"| {percent}% | {sum(r['peak'] for r in rows) / len(rows):.0f}% | "
                   f"{sum(r['back'] for r in rows)}/{len(rows)} |", flush=True)
@@ -236,7 +236,7 @@ def main():
     p.set_defaults(fn=duel)
     p = sub.add_parser("council", help="compare help by need with even help")
     p.add_argument("--runs", type=int, default=60)
-    p.add_argument("--spread", type=int, default=900)
+    p.add_argument("--spread", type=int, default=600)
     p.set_defaults(fn=council)
     p = sub.add_parser("salience", help="what sacrifice and restoration add")
     p.add_argument("--runs", type=int, default=40)

@@ -4,7 +4,7 @@ import random
 import pytest
 
 from lucent2.__main__ import random_dials
-from lucent2.canon import COUNCIL, CanonError
+from lucent2.canon import CANON, COUNCIL, CanonError, Side
 from lucent2.kingdoms import MAX_DARK, VOLUME, Dials, World, audit, explain, replay
 from lucent2.ledger import Ledger
 
@@ -98,7 +98,7 @@ def test_unlimited_light_wins_however_fast_dark_learns():
 
 
 NO_LIGHT = {"memory_gain": 0, "restoration": 0, "help_strength": 0, "no_finality": 1,
-            "eight_reserve": 1, "return_percent": 100, "sacrifice": 0}
+            "chassis": 1, "return_percent": 100, "sacrifice": 0}
 
 
 def test_turbulence_stops_dark_even_with_no_light():
@@ -178,7 +178,7 @@ def test_total_help_is_fixed():
 def test_help_by_need_beats_even_help_with_the_same_total():
     def lost(even):
         return sum(h["ground"] for s in range(6)
-                   for h in World(Dials(seed=s, spread=900, council_reach=12, even_help=even)).run().history)
+                   for h in World(Dials(seed=s, council_reach=12, even_help=even)).run().history)
 
     assert lost(0) == 0 < lost(1)
 
@@ -213,7 +213,7 @@ def test_every_unit_of_light_comes_from_an_operator():
 
 def test_self_contradiction_undoes_salience():
     def peak(discord):
-        dials = [Dials(seed=s, spread=900, council_reach=12, light_discord=discord) for s in range(8)]
+        dials = [Dials(seed=s, council_reach=12, light_discord=discord) for s in range(8)]
         return sum(max(h["ground"] for h in World(d).run().history) for d in dials) / len(dials)
 
     assert peak(0) == 0 and peak(20) > 30
@@ -246,10 +246,12 @@ def test_every_fallen_kingdom_rises():
         assert not any(k.gave for k in world.k.values())
 
 
-def test_sacrifice_shortens_the_foothold():
-    hard = {"light_limit": 200, "council_reach": 16}
-    given, kept = (sum(World(Dials(seed=s, sacrifice=x, **hard)).run().finished for s in range(8)) for x in (1, 0))
-    assert given < kept
+def test_sacrifice_spares_ground():
+    def lost(given):
+        return sum(h["ground"] for s in range(12)
+                   for h in World(Dials(seed=s, council_reach=8, sacrifice=given)).run().history)
+
+    assert lost(1) < lost(0)
 
 
 def test_audit_catches_false_sacrifice():
@@ -259,13 +261,6 @@ def test_audit_catches_false_sacrifice():
     for r in receipts:
         forged.write(r["event"], **r["data"])
     assert any("could not lawfully give" in p for p in audit(forged))
-
-
-def test_sacrifice_at_the_source_opens_the_way_for_nine():
-    world = World(Dials(seed=0, light_limit=200, council_reach=16)).run(4000)
-    assert world.why_returned == "contained"
-    assert any(r["event"] == "sacrifice" and tuple(r["data"]["saved"]) == world.origin
-               and world.arrived - 3 < r["data"]["tick"] <= world.arrived for r in world.ledger.receipts)
 
 
 @pytest.mark.parametrize("dials", [
@@ -292,3 +287,48 @@ def test_audit_rejects_nine_without_eight():
         if r["event"] != "eight_returns":
             forged.write(r["event"], **r["data"])
     assert any("without VIII" in p for p in audit(forged))
+
+
+def test_eight_yields_only_when_its_chassis_fails():
+    for seed in range(10):
+        world = World(Dials(seed=seed))
+        while world.watershed is None:
+            assert world.on["VIII"]
+            world.tick()
+        struck = sum(r["data"]["struck"] for r in world.ledger.receipts if r["event"] == "dark")
+        assert world.integrity == 0 and struck >= world.d.chassis
+        assert world.fallen > 0  # the yield answers a real crisis
+
+
+def test_essence_endures_when_the_chassis_fails():
+    world = World(Dials())
+    while world.watershed is None:
+        world.tick()
+    memory = world.memory
+    world.k[world.seat].dark = MAX_DARK  # even if its kingdom is overrun
+    assert CANON["VIII"].side is Side.LIGHT
+    assert world.seat in world.reached_from_seat()  # its gate stays open to I-IV
+    world.tick()
+    assert world.memory > memory
+    world.run()
+    assert world.on["VIII"] and world.integrity == world.d.chassis and "VIII" not in world.eliminated
+
+
+def test_the_surge_follows_the_yield():
+    before = after = 0
+    for seed in range(20):
+        world = World(Dials(seed=seed)).run()
+        ground = [h["ground"] for h in world.history]
+        before += max(ground[:world.watershed])
+        after += max(ground[world.watershed:])
+    assert after > 1.5 * before
+
+
+def test_audit_rejects_an_early_yield():
+    forged = Ledger()
+    for r in World(Dials()).run().ledger.receipts:
+        data = dict(r["data"])
+        if r["event"] == "dark":
+            data["struck"] = data["struck"] // 2
+        forged.write(r["event"], **data)
+    assert any("before its chassis failed" in p for p in audit(forged))

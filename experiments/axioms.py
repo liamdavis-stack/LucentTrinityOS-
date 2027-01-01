@@ -10,7 +10,7 @@ sys.path.insert(0, ".")
 from multiprocessing import Pool
 from lucent2.kingdoms import *
 OFF={"light's memory":{"memory_gain":0},"dark cancels itself":{"dark_unity":100},"turbulence":{"turbulence":0},"dark's memory is its own kind":{"mirror_memory":1},
-"crisis help by need":{"even_help":1},"sacrifice":{"sacrifice":0},"light never contradicts itself":{"light_discord":20},"VIII resists and returns":{"eight_reserve":1,"return_percent":100},"dark's blinders":{"blinders":0}}
+"crisis help by need":{"even_help":1},"sacrifice":{"sacrifice":0},"light never contradicts itself":{"light_discord":20},"VIII's chassis and return":{"chassis":1,"return_percent":100},"dark's blinders":{"blinders":0}}
 def f(j):
     s,kw=j; w=World(Dials(seed=s,no_finality=1,**kw)).run(400); h=[x['ground'] for x in w.history]
     h+= [0]*(400-len(h)); return w.finished is not None,max(h),sum(h)/400

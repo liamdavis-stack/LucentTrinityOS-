@@ -37,11 +37,12 @@ class Dials:
     height: int = 8
     seed: int = 7
     spread: int = 600          # strength of one full-dark kingdom's push
+    softness: int = 150        # kingdoms are softer than the core: percent of a push they feel
     leap_percent: int = 10     # chance per dark kingdom of an unlawful leap
     restoration: int = 6       # light's base answer per kingdom per tick
     memory_gain: int = 1       # what light learns per tick of dark action
     help_strength: int = 12    # help from I-IV and from each light neighbour
-    eight_reserve: int = 6000  # what VIII can absorb before yielding
+    chassis: int = 4000        # damage VIII's body can take before operational failure
     return_percent: int = 50   # dark ground at which VIII returns
     settle: int = 3            # clear ticks required before the final verdict
     population: int = 100
@@ -62,7 +63,7 @@ class Dials:
     light_limit: int = 0       # most light can restore per kingdom per tick (0 = no limit)
 
     def __post_init__(self):
-        low = min(self.width, self.height, self.spread, self.eight_reserve, self.settle, self.population)
+        low = min(self.width, self.height, self.spread, self.softness, self.chassis, self.settle, self.population)
         if low < 1 or min(self.restoration, self.memory_gain, self.help_strength) < 0:
             raise ValueError("dial out of range")
         if min(self.dark_memory, self.light_limit, self.mirror_memory, self.no_finality,
@@ -87,7 +88,7 @@ class Dials:
     def tick_bound(self):
         """By this tick VIII has returned and light has won. None means no guarantee.
 
-        VIII's reserve falls by at least 1 per tick, so it yields within eight_reserve
+        VIII's chassis takes at least 1 damage per tick, so it fails within chassis
         ticks. Its memory then fills within VOLUME ticks, so it returns. IX comes with
         it and binds dark, and light clears at least 1 unit per kingdom per tick.
         Unlimited light is faster: it can soon refill a whole kingdom in one tick.
@@ -96,10 +97,10 @@ class Dials:
         """
         if not self.memory_gain or self.no_finality or self.light_discord:
             return None
-        certain = self.eight_reserve + VOLUME + MAX_DARK + 2 * self.settle + 3
+        certain = self.chassis + VOLUME + MAX_DARK + 2 * self.settle + 3
         if self.light_limit:
             return certain
-        return min(certain, max(math.ceil(MAX_DARK / self.memory_gain), self.eight_reserve) + 2 * self.settle + 3)
+        return min(certain, max(math.ceil(MAX_DARK / self.memory_gain), self.chassis) + 2 * self.settle + 3)
 
 
 @dataclass
@@ -133,7 +134,7 @@ class World:
         self.on = {name: n.starts_on for name, n in CANON.items()}
         self.eliminated = set()
         self.tick_no = self.memory = self.clear_ticks = self.contained_ticks = 0
-        self.reserve = dials.eight_reserve
+        self.integrity = dials.chassis
         self.why_returned, self.memory_at_yield = None, 0
         self.watershed = self.returned = self.arrived = self.finished = None
         self.history = []
@@ -178,13 +179,15 @@ class World:
         return k.dark >= max(50, 300 - int(100 * min(k.righteousness, 2)))
 
     def reached_from_seat(self):
-        """Kingdoms that I-IV can reach over open gates."""
-        if self.k[self.seat].is_dark:
-            return set()
+        """Kingdoms that I-IV can reach over open gates.
+
+        They start from VIII's kingdom even if it has fallen: the chassis can fail,
+        but VIII's essence stays light and keeps its own gate open.
+        """
         seen, queue = {self.seat}, [self.seat]
         for c in queue:
             for n in self.roads[c]:
-                if n not in seen and self.gate(c, n) is Gate.BOTH_OPEN:
+                if n not in seen and not self.k[n].is_dark:
                     seen.add(n)
                     queue.append(n)
         return seen
@@ -214,6 +217,18 @@ class World:
         lessons = 1000 * self.tick_no if self.d.mirror_memory else self.k[c].lessons
         return self.d.spread + self.d.dark_memory * lessons // 100_000
 
+    def _strike_eight(self, hit):
+        """V and VI attack VIII from the beginning. Returns the damage to its chassis.
+
+        VI's pushes reach it only by taking the road to its kingdom. V strikes from
+        its source, operator to operator, weaker with distance but never nothing.
+        """
+        distance = abs(self.origin[0] - self.seat[0]) + abs(self.origin[1] - self.seat[1])
+        # The chassis belongs to the core, so it does not share the kingdoms' softness.
+        damage = max(1, self._push(self.origin) // max(1, distance)) + hit * 100 // self.d.softness
+        self.integrity = max(0, self.integrity - damage)
+        return damage
+
     def _dark_phase(self):
         """V and VI push. Returns each kingdom's true corrosion and its turbulence."""
         rng, d, pushes, leaps = self.rng, self.d, {}, 0
@@ -233,8 +248,14 @@ class World:
                 if d.blinders and rng.randrange(100) < d.blinders and self.roads[c]:
                     # Blinders: only the freshest ground next door exists. Dark does not
                     # tend what it holds, see where its others push, or plan ahead.
-                    freshest = min(self.k[o].dark for o in self.roads[c])
-                    target = rng.choice([o for o in self.roads[c] if self.k[o].dark == freshest])
+                    # While VIII stands, it is all dark can see: only roads toward it count.
+                    options = self.roads[c]
+                    if self.watershed is None and c != self.seat:
+                        def away(o):
+                            return abs(o[0] - self.seat[0]) + abs(o[1] - self.seat[1])
+                        options = [o for o in options if away(o) < away(c)]
+                    freshest = min(self.k[o].dark for o in options)
+                    target = rng.choice([o for o in options if self.k[o].dark == freshest])
                 elif d.dark_aim and rng.randrange(100) < d.dark_aim:
                     target = max(options, key=lambda o: self.worked.get(o, 0))
                 else:
@@ -247,16 +268,15 @@ class World:
             claimed += gross
             # Turbulence: pushes that cancel do not vanish. They tear at dark's own hold.
             chaos[c] = (gross - net) * d.turbulence // 100
-            net = net * self.k[c].matter[2] // 100
+            net = net * d.softness * self.k[c].matter[2] // 10_000
             if self.on["VIII"]:
                 net -= net // 2
             corrosion[c] = net
-        if self.on["VIII"] and self.returned is None:
-            self.reserve -= max(1, sum(corrosion.values()))
+        struck = self._strike_eight(corrosion.get(self.seat, 0)) if self.watershed is None else 0
         # Light remembers: one lesson per tick of dark action, plus one per leap.
         self.memory += 1 + leaps
         self.ledger.write("dark", tick=self.tick_no, claimed=claimed, true=sum(corrosion.values()),
-                          turbulence=sum(chaos.values()),
+                          turbulence=sum(chaos.values()), struck=struck, chassis=self.integrity,
                           leaps=leaps, memory=self.memory, dark_lessons=sum(k.lessons for k in self.k.values()) // 1000)
         return corrosion, chaos
 
@@ -402,10 +422,11 @@ class World:
         memory     neither happened, and VIII's memory has filled
         """
         if self.watershed is None:
-            if self.reserve <= 0:
+            if self.integrity <= 0:
                 self.on["VIII"], self.watershed = False, self.tick_no
                 self.memory_at_yield = self.memory
-                self.ledger.write("eight_yields", tick=self.tick_no)
+                self.ledger.write("eight_yields", tick=self.tick_no, cause="operational failure of the chassis",
+                                  essence=CANON["VIII"].side.value, dark_ground=self.dark_ground)
                 self.ledger.write("judgment", tick=self.tick_no, of=["V", "VI"], verdict=V7.NO.name)
             return
         if self.returned is not None:
@@ -421,7 +442,7 @@ class World:
             self.why_returned = "memory"
         else:
             return
-        self.on["VIII"], self.returned = True, self.tick_no
+        self.on["VIII"], self.returned, self.integrity = True, self.tick_no, self.d.chassis  # made whole
         self.ledger.write("eight_returns", tick=self.tick_no, why=self.why_returned,
                           dark_ground=self.dark_ground)
 
@@ -493,7 +514,7 @@ def _light_contradictions(data, dark, dials, seat, off):
         def is_light(c):
             return 0 <= c[0] < dials.width and 0 <= c[1] < dials.height and dark.get(c, 0) * 2 <= VOLUME
 
-        reached = {seat} if is_light(seat) else set()
+        reached = {seat}
         queue = list(reached)
         for c in queue:
             new = [n for n in near(c) if n not in reached and is_light(n)]
@@ -510,7 +531,7 @@ def audit(ledger):
     """Rebuild a run from its receipts alone. Returns a list of problems."""
     problems = [] if ledger.verify() else ["hash chain is broken"]
     dark, watershed, settled, approvals, memory, seen_finality = {}, False, False, set(), 0, False
-    arrived, off = False, {"IX"}
+    arrived, off, damage = False, {"IX"}, 0
     first = ledger.receipts[0]["data"]
     dials, seat = Dials(**first["dials"]), tuple(first["seat"])
     for r in ledger.receipts:
@@ -533,9 +554,10 @@ def audit(ledger):
         elif event == "dark":
             if arrived:
                 problems.append(f"tick {data['tick']}: dark moved after IX bound it")
-            if data["memory"] <= memory or data["true"] > data["claimed"]:
+            if data["memory"] <= memory or data["true"] * 100 > data["claimed"] * dials.softness:
                 problems.append(f"tick {data['tick']}: dark phase breaks the rules")
             memory = data["memory"]
+            damage += data["struck"]
         elif event == "nine_arrives":
             arrived = True
             if not watershed or "VIII" in off:
@@ -547,6 +569,8 @@ def audit(ledger):
                 problems.append(f"tick {data['tick']}: {giver} could not lawfully give for {saved}")
         elif event == "eight_yields":
             off.add("VIII")
+            if damage < dials.chassis:
+                problems.append("VIII yielded before its chassis failed")
         elif event == "eight_returns":
             off.discard("VIII")
         elif event == "judgment":
