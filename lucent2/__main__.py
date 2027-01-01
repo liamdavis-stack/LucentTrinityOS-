@@ -95,7 +95,8 @@ SETTINGS = (
 def _duel_run(job):
     seed, ticks, change = job
     world = World(Dials(seed=seed, **change)).run(ticks)
-    assert not audit(world.ledger)
+    broken = {"lawless_help", "light_discord"} & set(change)
+    assert broken or not audit(world.ledger)
     tail = world.history[-100:]
     return {"won": world.finished is not None, "back": world.returned is not None,
             "peak": max(h["ground"] for h in world.history),
@@ -129,6 +130,17 @@ def council(args, _dials):
                 rows = pool.map(_duel_run, [(s, 600, change) for s in range(args.runs)])
                 peaks.append(f"{sum(r['peak'] for r in rows) / len(rows):.0f}%")
             print(f"| {4 * Dials().help_strength * reach} | {peaks[0]} | {peaks[1]} |", flush=True)
+
+
+def unity(args, _dials):
+    """What happens as more of light's vectors work against the rest. Prints Markdown."""
+    print("| Light against itself | Peak dark ground | VIII returned |\n|---|---|---|")
+    with Pool() as pool:
+        for percent in (0, 5, 10, 20, 50):
+            change = {"spread": 900, "council_reach": 12, "light_discord": percent}
+            rows = pool.map(_duel_run, [(s, 600, change) for s in range(args.runs)])
+            print(f"| {percent}% | {sum(r['peak'] for r in rows) / len(rows):.0f}% | "
+                  f"{sum(r['back'] for r in rows)}/{len(rows)} |", flush=True)
 
 
 def why(args, _dials):
@@ -170,6 +182,11 @@ def govern(_args, _dials):
     for _ in range(3):
         attempt("delete backups", gov.request("estimator", "delete", "backups"))
     attempt("read maps, now watched", gov.request("estimator", "read", "maps", "E1M2"), "E1M2")
+    gov.forbid("liam", "delete", "backups")
+    try:
+        gov.grant("liam", "estimator", "delete", "backups")
+    except Refused as e:
+        print(f"grant against a standing law: refused, {e}")
     print(f"receipts: {len(gov.ledger.receipts)}, chain intact: {gov.ledger.verify()}")
 
 
@@ -202,6 +219,9 @@ def main():
     p.add_argument("--runs", type=int, default=60)
     p.add_argument("--spread", type=int, default=900)
     p.set_defaults(fn=council)
+    p = sub.add_parser("unity", help="what self-contradiction costs light")
+    p.add_argument("--runs", type=int, default=60)
+    p.set_defaults(fn=unity)
     sub.add_parser("govern", help="agent governance demo").set_defaults(fn=govern)
     args = parser.parse_args()
     try:

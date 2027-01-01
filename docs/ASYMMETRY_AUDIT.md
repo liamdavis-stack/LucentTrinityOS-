@@ -8,12 +8,46 @@ Receipts passed the arithmetic audit in every run.
 
 | | Light | Dark |
 |---|---|---|
-| Priority | Crisis first, then an ordered chain of duties | Spreads to the freshest ground next door |
+| Priority | Never contradicts itself; then crisis, then an ordered chain of duties | Spreads to the freshest ground next door |
 | View | The whole map | Blinders: only its neighbours |
 | Memory | Shared and permanent | Local, and lost with the ground |
 | Force | Adds up, and goes where it is needed | Random signs, so much of it cancels |
 | Cancelled force | None | Turbulence: tears at dark's own hold |
 | After IX arrives | Sweeps | Bound, makes no move |
+
+## Establishment: light's first priority
+
+Source, operators and vectors are one construct (`Establishment`). Vectors come only from
+operators, operators only from the source, and light has no other way to act. This ranks above
+crisis: if light cannot help lawfully, it does not help.
+
+The audit holds every tick to this. Light must give exactly what it claims, through operators
+that are on, over open gates, within the council's total, and never against itself.
+
+**What a divided light loses.** Dark push 900, 576 total help, 60 seeds (`python3 -m lucent2 unity`).
+Here some of light's vectors work against the rest, and cancel an equal amount:
+
+| Light against itself | Peak dark ground | VIII returned |
+|---|---|---|
+| 0% | 0% | 0/60 |
+| 5% | 13% | 14/60 |
+| 10% | 33% | 36/60 |
+| 20% | 52% | 58/60 |
+| 50% | 56% | 60/60 |
+
+Part of this loss is plain arithmetic: a vector that opposes the rest removes its own force and
+cancels as much again. The size of the effect on the map is the finding.
+
+**What keeping the law costs.** As a control, the council was allowed to send help through closed
+gates. Across five settings dark's peak moved by less than 1 point either way. In four of them the
+audit caught at least 57 of 60 lawless runs. In the fifth, dark took nothing and the chance to
+break the law never arose.
+
+**A contradiction found in this project.** When salience was first added, the council's help was a
+bare number with no operator behind it. That broke this rule. It is fixed, and totals did not change.
+
+With the small default council, a divided light let dark take more ground but often finished
+sooner, because the larger loss brought VIII back.
 
 ## Salience: the council's chain of duties
 
@@ -122,5 +156,5 @@ bring VIII back, yet it keeps one foothold, so IX does not come either.
 - The council sees each tick's damage perfectly and at once. Delay or bad information would weaken it.
 - These are results about the model, not about the world.
 
-Saved runs in `docs/runs/`: `no_light`, `default`, `even_help` and `by_need` (the last two at push 900
-with 576 total help).
+Saved runs in `docs/runs/`: `no_light`, `default`, and three at push 900 with 576 total help:
+`even_help`, `by_need` and `divided_light`. The last one fails its audit on purpose.

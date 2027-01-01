@@ -21,6 +21,7 @@ If this code and the I-IX canon disagree, the canon wins and the code is wrong.
 | VIII resists, yields, triggers judgment, returns | `_eight` |
 | IX binds dark, the effects are swept away, then V and VI go; never VIII | `_nine`, `eliminate` |
 | Dark's memory is a different kind from light's | `Kingdom.lessons`: local, and lost with the ground |
+| Establishment: source, operators and vectors, three and one; never contradicts itself | `Establishment.speak`, `_light_contradictions`; in the governor, `forbid` |
 | Lawful hierarchy, with crisis first (salience) | `ORDERS` and `_council` |
 | Dark spreads first, with blinders | `blinders` in `_dark_phase` |
 | Turbulence: dark holds ground but its chaos corrodes it | Cancelled force in `_dark_phase` tears at dark's hold |

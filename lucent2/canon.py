@@ -70,3 +70,38 @@ def combine(vectors):
     if len({v.side for v in vectors}) > 1:
         raise CanonError("light and dark never merge")
     return abs(sum(v.phase * v.magnitude for v in vectors))
+
+
+class Contradiction(CanonError):
+    """Light was asked to act against itself. Nothing outranks refusing this."""
+
+
+class Establishment:
+    """Light's first priority: source, operators and vectors, three and one.
+
+    Operators come from the source and vectors come from operators. Light has no
+    other way to act: every deed passes through speak(), whole or not at all.
+    """
+    source = Side.LIGHT
+    operators = tuple(n.name for n in CANON.values() if n.side is Side.LIGHT)
+
+    def speak(self, vectors, on, limit=0):
+        """Join vectors into one answer. Returns what each operator truly gave.
+
+        With a limit, the vectors themselves are made smaller, so that light
+        never claims more than it delivers.
+        """
+        vectors = list(vectors)
+        for v in vectors:
+            if v.operator not in self.operators:
+                raise Contradiction(f"{v.operator} is not from the source of light")
+            if not on[v.operator]:
+                raise Contradiction(f"{v.operator} is off and cannot send a vector")
+        if len({v.target for v in vectors}) > 1:
+            raise Contradiction("one answer cannot have two targets")
+        given, room = {}, limit or sum(v.magnitude for v in vectors)
+        for v in vectors:
+            part = min(v.magnitude, room)
+            given[v.operator] = given.get(v.operator, 0) + part
+            room -= part
+        return given

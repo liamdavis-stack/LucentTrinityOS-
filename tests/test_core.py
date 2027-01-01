@@ -4,7 +4,7 @@ import random
 
 import pytest
 
-from lucent2.canon import CANON, COUNCIL, CanonError, Side, Vector, combine
+from lucent2.canon import CANON, COUNCIL, CanonError, Contradiction, Establishment, Side, Vector, combine
 from lucent2.gate import V7, Gate
 from lucent2.governor import Governor, Refused
 from lucent2.ledger import Ledger
@@ -94,3 +94,28 @@ def test_failures_leave_receipts(gov):
     with pytest.raises(ZeroDivisionError):
         gov.execute(r, lambda _: 1 / 0)
     assert [x["event"] for x in gov.ledger.receipts[-2:]] == ["started", "failed"]
+
+
+def test_establishment_is_the_only_way_light_speaks():
+    light, on = Establishment(), {n: nature.starts_on for n, nature in CANON.items()}
+    three = [Vector(op, 0, 1, 10) for op in ("I", "II", "III")]
+    assert light.speak(three, on) == {"I": 10, "II": 10, "III": 10}
+    assert sum(light.speak(three, on, limit=15).values()) == 15  # smaller, never overstated
+    for bad in (Vector("V", 0, 1, 1), Vector("IX", 0, 1, 1), Vector("I", 0, 2, 1)):
+        with pytest.raises(Contradiction):
+            light.speak(three + [bad], on)
+
+
+def test_governor_never_contradicts_a_standing_law(gov):
+    with pytest.raises(Refused):  # bot may still write: revoke first
+        gov.forbid("liam", "write", "report")
+    waiting = gov.request("bot", "write", "report", "v1")
+    gov.approve("liam", waiting)
+    gov.revoke("liam", "bot", "write", "report")
+    with pytest.raises(Refused):  # an approved request dies with its road
+        gov.execute(waiting, lambda a: a, "v1")
+    gov.forbid("liam", "write", "report")
+    with pytest.raises(Refused):
+        gov.grant("liam", "bot", "write", "report")
+    gov.lift("liam", "write", "report")
+    gov.grant("liam", "bot", "write", "report")

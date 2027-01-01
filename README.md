@@ -17,6 +17,7 @@ python3 -m lucent2 audit run.jsonl        # check and replay saved receipts
 python3 -m lucent2 explain run.jsonl      # say why a run ended as it did
 python3 -m lucent2 duel                   # compare canon dark with a mirror of light
 python3 -m lucent2 council                # help by need against even help
+python3 -m lucent2 unity                  # what self-contradiction costs light
 python3 -m lucent2 falsify --runs 200     # try to break the model
 ```
 

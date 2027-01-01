@@ -190,7 +190,30 @@ def test_every_command_runs():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
     for cmd in (["govern"], ["run", "--width", "3", "--height", "3"], ["watch", "--width", "3", "--height", "3"],
-                ["council", "--runs", "1"], ["duel", "--runs", "1", "--ticks", "30"], ["falsify", "--runs", "2"],
+                ["council", "--runs", "1"], ["unity", "--runs", "1"], ["duel", "--runs", "1", "--ticks", "30"], ["falsify", "--runs", "2"],
                 ["audit", "docs/runs/default.jsonl"], ["explain", "docs/runs/default.jsonl"]):
         out = subprocess.run([sys.executable, "-m", "lucent2", *cmd], cwd=root, capture_output=True, text=True)
         assert out.returncode == 0, (cmd, out.stderr)
+
+
+def test_light_never_contradicts_itself_and_the_audit_would_know():
+    assert audit(World(Dials(spread=900)).run().ledger) == []
+    lawless = audit(World(Dials(lawless_help=1)).run().ledger)
+    assert lawless and all("closed gates" in p for p in lawless)
+    divided = audit(World(Dials(light_discord=20)).run().ledger)
+    assert any("worked against itself" in p for p in divided)
+
+
+def test_every_unit_of_light_comes_from_an_operator():
+    for r in World(Dials(light_limit=300)).run(200).ledger.receipts:
+        if r["event"] == "light":
+            assert sum(r["data"]["by_operator"].values()) == sum(c[4] for c in r["data"]["changes"])
+            assert set(r["data"]["by_operator"]) <= {"I", "II", "III", "IV", "VII"}
+
+
+def test_self_contradiction_undoes_salience():
+    def peak(discord):
+        dials = [Dials(seed=s, spread=900, council_reach=12, light_discord=discord) for s in range(8)]
+        return sum(max(h["ground"] for h in World(d).run().history) for d in dials) / len(dials)
+
+    assert peak(0) == 0 and peak(20) > 30

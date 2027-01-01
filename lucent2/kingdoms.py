@@ -8,7 +8,7 @@ import math
 import random
 from dataclasses import asdict, dataclass
 
-from .canon import CANON, COUNCIL, CanonError, Vector, combine
+from .canon import CANON, COUNCIL, CanonError, Establishment, Vector, combine
 from .gate import V7, Gate
 from .ledger import Ledger
 
@@ -53,6 +53,8 @@ class Dials:
     dark_aim: int = 0          # percent of pushes sent where pushing has worked best
     council_order: int = 3     # which duties come first; see ORDERS
     even_help: int = 0         # 1: the same help to each kingdom, instead of by need
+    lawless_help: int = 0      # 1: the council ignores closed gates to reach a crisis
+    light_discord: int = 0     # percent of light's vectors that work against the rest
     no_finality: int = 0       # 1: judgment does not bind and IX only waits
     light_limit: int = 0       # most light can restore per kingdom per tick (0 = no limit)
 
@@ -62,20 +64,21 @@ class Dials:
             raise ValueError("dial out of range")
         if min(self.dark_memory, self.light_limit, self.mirror_memory, self.no_finality,
                self.turbulence,
-               self.council_reach, self.council_order, self.even_help) < 0:
+               self.council_reach, self.council_order, self.even_help, self.lawless_help) < 0:
             raise ValueError("dial out of range")
         if self.council_order >= len(ORDERS):
             raise ValueError("council_order out of range")
         if any(not 0 <= p <= 100 for p in (self.leap_percent, self.return_percent,
                                            self.dark_aim, self.dark_unity,
-                                           self.blinders)):
+                                           self.blinders, self.light_discord)):
             raise ValueError("percent dials must be 0-100")
 
     @property
     def in_canon(self):
         """Light has unlimited memory and no control is switched on."""
         return self.memory_gain >= 1 and not (self.mirror_memory or self.dark_unity or self.dark_aim
-                                             or self.no_finality or self.light_limit)
+                                             or self.no_finality or self.light_limit
+                                             or self.lawless_help or self.light_discord)
 
     @property
     def tick_bound(self):
@@ -114,6 +117,8 @@ class World:
     def __init__(self, dials=Dials()):
         self.d = dials
         self.rng = random.Random(dials.seed)
+        self.discord = random.Random(dials.seed + 1)  # separate, so dark's moves stay comparable
+        self.light = Establishment()
         self.ledger = Ledger()
         self.on = {name: n.starts_on for name, n in CANON.items()}
         self.eliminated = set()
@@ -282,17 +287,39 @@ class World:
 
     def _light_phase(self, corrosion, chaos):
         d, before = self.d, {c: k.dark for c, k in self.k.items()}
-        own = {}
+        own, limit = {}, d.light_limit
         for c in self.cells:
-            vectors = [Vector("VII", c, c, d.restoration + d.memory_gain * self.memory)]
+            own[c] = [Vector("VII", c, c, d.restoration + d.memory_gain * self.memory)]
             if self.calls_for_help(c):
-                vectors += [Vector("IV", n, c, d.help_strength) for n in self.roads[c] if not self.k[n].is_dark]
-            own[c] = combine(vectors)
-        facing = {c: max(0, min(MAX_DARK, before[c] + corrosion.get(c, 0)) - chaos.get(c, 0)) for c in self.cells}
-        sent = self._council(self.reached_from_seat(), {c: max(0, facing[c] - own[c]) for c in self.cells})
-        answers = {c: own[c] + sent.get(c, 0) for c in self.cells}
-        if d.light_limit:
-            answers = {c: min(v, d.light_limit) for c, v in answers.items()}
+                own[c] += [Vector("IV", n, c, d.help_strength) for n in self.roads[c] if not self.k[n].is_dark]
+        outlook = {}
+        for c in self.cells:
+            facing = max(0, min(MAX_DARK, before[c] + corrosion.get(c, 0)) - chaos.get(c, 0))
+            outlook[c] = max(0, facing - sum(self.light.speak(own[c], self.on, limit).values()))
+        reached = set(self.cells) if d.lawless_help else self.reached_from_seat()
+        sent = self._council(reached, outlook)
+        answers, by_operator, council, discord = {}, {}, [], 0
+        for c in self.cells:
+            # I-IV act as one: each carries an equal share, and I carries the remainder.
+            share, rest = divmod(sent.get(c, 0), 4)
+            help_ = [Vector(op, self.seat, c, share + (rest if op == "I" else 0))
+                     for op in ("I", "II", "III", "IV")] if c in sent else []
+            vectors = own[c] + help_
+            if d.light_discord:  # control: a light that contradicts itself
+                against = [self.discord.randrange(100) < d.light_discord for _ in vectors]
+                lost = sum(v.magnitude for v, a in zip(vectors, against) if a)
+                vectors = [v for v, a in zip(vectors, against) if not a]
+                discord += lost
+                net = max(0, sum(v.magnitude for v in vectors) - lost)
+                given = self.light.speak(vectors, self.on, min(net, limit) if limit else net) if net else {}
+            else:
+                given = self.light.speak(vectors, self.on, limit)
+            answers[c] = sum(given.values())
+            if c in sent:
+                council.append([list(c), sent[c]])
+            if corrosion.get(c, 0) or before[c]:
+                for op, amount in given.items():
+                    by_operator[op] = by_operator.get(op, 0) + amount
         changes = []
         for c in self.cells:
             k, hit, torn = self.k[c], corrosion.get(c, 0), chaos.get(c, 0)
@@ -305,7 +332,8 @@ class World:
                 self.worked[c] = (self.worked.get(c, 0) + k.dark - before[c]) / 2
             if hit or before[c]:
                 changes.append([list(c), before[c], hit, torn, answers[c], k.dark])
-        self.ledger.write("light", tick=self.tick_no, changes=changes)
+        self.ledger.write("light", tick=self.tick_no, changes=changes, by_operator=by_operator,
+                          council=council, discord=discord)
 
     def _eight(self):
         if self.watershed is None:
@@ -367,14 +395,49 @@ class World:
         return "\n".join(" ".join(mark((x, y)) for x in range(self.d.width)) for y in range(self.d.height))
 
 
+def _light_contradictions(data, dark, dials, seat, off):
+    """Hold light's deeds in one tick against its own law."""
+    tick, found = data["tick"], []
+    if sum(data["by_operator"].values()) != sum(change[4] for change in data["changes"]):
+        found.append(f"tick {tick}: light claimed something other than what it gave")
+    if data["discord"]:
+        found.append(f"tick {tick}: light worked against itself")
+    strangers = [op for op in data["by_operator"] if op not in Establishment.operators or op in off]
+    if strangers:
+        found.append(f"tick {tick}: {strangers} acted for light without standing")
+    if sum(amount for _, amount in data["council"]) > 4 * dials.help_strength * dials.council_reach:
+        found.append(f"tick {tick}: the council gave more than it has")
+    if data["council"]:
+        def near(c):
+            return [(c[0] + 1, c[1]), (c[0] - 1, c[1]), (c[0], c[1] + 1), (c[0], c[1] - 1)]
+
+        def is_light(c):
+            return 0 <= c[0] < dials.width and 0 <= c[1] < dials.height and dark.get(c, 0) * 2 <= VOLUME
+
+        reached = {seat} if is_light(seat) else set()
+        queue = list(reached)
+        for c in queue:
+            new = [n for n in near(c) if n not in reached and is_light(n)]
+            reached.update(new)
+            queue += new
+        for cell, _ in data["council"]:
+            cell = tuple(cell)
+            if cell not in reached and not any(n in reached for n in near(cell)):
+                found.append(f"tick {tick}: help reached {cell} through closed gates")
+    return found
+
+
 def audit(ledger):
     """Rebuild a run from its receipts alone. Returns a list of problems."""
     problems = [] if ledger.verify() else ["hash chain is broken"]
     dark, watershed, settled, approvals, memory, seen_finality = {}, False, False, set(), 0, False
-    arrived = False
+    arrived, off = False, {"IX"}
+    first = ledger.receipts[0]["data"]
+    dials, seat = Dials(**first["dials"]), tuple(first["seat"])
     for r in ledger.receipts:
         event, data = r["event"], r["data"]
         if event == "light":
+            problems += _light_contradictions(data, dark, dials, seat, off)
             touched = set()
             for cell, before, hit, torn, answer, after in data["changes"]:
                 cell = tuple(cell)
@@ -396,6 +459,10 @@ def audit(ledger):
             arrived = True
             if not watershed:
                 problems.append("IX came before judgment")
+        elif event == "eight_yields":
+            off.add("VIII")
+        elif event == "eight_returns":
+            off.discard("VIII")
         elif event == "judgment":
             watershed = True
         elif event == "effects_eliminated":

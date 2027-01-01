@@ -37,15 +37,42 @@ class Governor:
         self.approvers = frozenset(approvers)
         self.strike_limit = strike_limit
         self.ledger = ledger if ledger is not None else Ledger()
+        self._laws = set()   # (action, resource) forbidden to every agent
         self._roads = {}     # (agent, action, resource) -> needs approval?
         self._strikes = {}
         self._requests = {}
 
     def grant(self, approver, agent, action, resource, needs_approval=True):
         self._check_approver(approver, agent)
+        if (action, resource) in self._laws:  # never contradict a standing law
+            self.ledger.write("contradiction", approver=approver, agent=agent, action=action, resource=resource)
+            raise Refused(f"{action} {resource} is forbidden; lift that law first")
         self._roads[(agent, action, resource)] = bool(needs_approval)
         self.ledger.write("grant", approver=approver, agent=agent, action=action,
                           resource=resource, needs_approval=bool(needs_approval))
+
+    def forbid(self, approver, action, resource):
+        """Set a law for every agent. Grants that contradict it must be revoked first."""
+        self._check_approver(approver)
+        holders = sorted(a for a, act, res in self._roads if (act, res) == (action, resource))
+        if holders:
+            raise Refused(f"{', '.join(holders)} may still {action} {resource}; revoke that first")
+        self._laws.add((action, resource))
+        self.ledger.write("forbid", approver=approver, action=action, resource=resource)
+
+    def lift(self, approver, action, resource):
+        self._check_approver(approver)
+        self._laws.discard((action, resource))
+        self.ledger.write("lift", approver=approver, action=action, resource=resource)
+
+    def revoke(self, approver, agent, action, resource):
+        """Take a road away. Requests already judged on it stop being lawful."""
+        self._check_approver(approver)
+        self._roads.pop((agent, action, resource), None)
+        for req in self._requests.values():
+            if (req.agent, req.action, req.resource) == (agent, action, resource):
+                req.lawful = False
+        self.ledger.write("revoke", approver=approver, agent=agent, action=action, resource=resource)
 
     def request(self, agent, action, resource, args=None):
         """Judge a request. A YES is a judgment, not an approval (7VEL-GOV-A2)."""
@@ -100,7 +127,7 @@ class Governor:
                           result_sha256=hashlib.sha256(repr(result).encode("utf-8")).hexdigest())
         return result
 
-    def _check_approver(self, approver, agent):
+    def _check_approver(self, approver, agent=None):
         if approver not in self.approvers:
             raise Refused(f"{approver} is not an approver")
         if approver == agent:
