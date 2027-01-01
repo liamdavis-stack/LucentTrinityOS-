@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import json
 import sys
 
 from os_stack.kernel import TrinityKernel, KernelPanic
@@ -16,10 +17,18 @@ def cmd_status(_args):
     print(k.status())
 
 
+def _param(text):
+    """Read a parameter as JSON (states, numbers) or keep it as a string."""
+    try:
+        return json.loads(text)
+    except ValueError:
+        return text
+
+
 def cmd_run(args):
     k = TrinityKernel()
     try:
-        result = k.dispatch_operator(args.operator, *args.params)
+        result = k.dispatch_operator(args.operator, *map(_param, args.params))
     except KernelPanic as e:
         print(f"[KERNEL PANIC] {e}", file=sys.stderr)
         return 2
@@ -72,7 +81,7 @@ def main():
 
     p_run = sub.add_parser("run", help="Run an operator by name")
     p_run.add_argument("operator", help="Operator module/function name")
-    p_run.add_argument("params", nargs="*", help="Positional params (strings)")
+    p_run.add_argument("params", nargs="*", help="Positional params (JSON or strings)")
     p_run.set_defaults(func=cmd_run)
 
     args = parser.parse_args()

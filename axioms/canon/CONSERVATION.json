@@ -1,0 +1,49 @@
+{
+  "id": "CONSERVATION",
+  "version": 1,
+  "status": "active",
+  "title": "Total conservation",
+  "statement": "An operator may move weight between parts of a state, but the total before and after must be equal.",
+  "rule": "close(total(before), total(after))",
+  "symbolic": "",
+  "applies_to": [
+    "*"
+  ],
+  "holds": [
+    [
+      {
+        "000": 256,
+        "111": 256
+      },
+      {
+        "000": 240,
+        "111": 272
+      }
+    ],
+    [
+      [
+        [
+          0,
+          1
+        ],
+        0
+      ],
+      [
+        0,
+        1
+      ]
+    ]
+  ],
+  "breaks": [
+    [
+      {
+        "000": 256,
+        "111": 256
+      },
+      {
+        "000": 256,
+        "111": 272
+      }
+    ]
+  ]
+}

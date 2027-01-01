@@ -142,7 +142,9 @@ First-class documentation subsystem. Covers operators, definitions, properties, 
 ## Repository Structure
 
 ```
-axioms/             Core axiomatic definitions
+AXIOMS.md           Active axioms (generated; the page to read)
+axiom               Axiom injection engine (./axiom --help)
+axioms/             Axiom canon and receipts
 dashboard/          Dashboard interface layer
 docs/operators/     Operator catalog and reference
 formal/             Formal logic and proof artifacts

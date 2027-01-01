@@ -1,8 +1,10 @@
-from axioms.conservation import total_conservation
-from axioms.continuity import identity_continuity
-from validation.validator import OperatorValidator
-from operators.omega_delta import apply_omega_delta
-from operators.xi_gamma import apply_xi_gamma
+"""Replay demo. Run from the repository root: python3 -m src.axiom_engine.replay.demo_cli"""
+from ..axioms.conservation import total_conservation
+from ..axioms.continuity import identity_continuity
+from ..operators.base import OperatorResult
+from ..operators.omega_delta import omega_delta
+from ..operators.xi_gamma import apply_xi_gamma
+from ..validation.validator import OperatorValidator
 import time, json, hashlib
 from pathlib import Path
 
@@ -22,7 +24,7 @@ def digest_file(path):
 
 def main():
     state={"000":256,"111":256}
-    r1=apply_omega_delta(state); ok1=validator.validate(r1); log_receipt(r1,ok1)
+    r1=OperatorResult(state,omega_delta(state),"OmegaDelta",{"symbol":"ΩΔ"}); ok1=validator.validate(r1); log_receipt(r1,ok1)
     r2=apply_xi_gamma(r1.after); ok2=validator.validate(r2); log_receipt(r2,ok2)
     manifest=Path("registry/manifests/temporal_paradox_manifest.txt")
     manifest.parent.mkdir(parents=True,exist_ok=True)

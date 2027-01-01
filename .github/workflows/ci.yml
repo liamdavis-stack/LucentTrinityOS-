@@ -28,3 +28,6 @@ jobs:
       - name: Run test suite
         run: |
           PYTHONPATH=. pytest -v
+
+      - name: Verify axiom canon
+        run: ./axiom verify
