@@ -56,4 +56,5 @@ not proved. This is a result about the model, not evidence about the world.
 - A hash chain shows edits, but a full rewrite is only visible if you kept the head
   hash somewhere else, or replay the seed.
 
-See `docs/CANON_MAP.md` for how each idea became code, and which choices are provisional.
+See `docs/DEVELOPMENT.md` for the full story, including what went wrong, and
+`docs/CANON_MAP.md` for how each idea became code, and which choices are provisional.
