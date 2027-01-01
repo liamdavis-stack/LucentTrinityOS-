@@ -1,0 +1,3 @@
+LucentTrinityOS+ Advanced Quantum Library Manifest
+Includes: QPE, VQE, Shor circuits
+Certified as Covenant XXXIX

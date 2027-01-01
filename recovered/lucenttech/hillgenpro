@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+import json
+import math
+import random
+
+def random_positive_definite_matrix(n):
+    # Simple SPD generator: A^T A + n I
+    A = [[random.uniform(-1, 1) for _ in range(n)] for _ in range(n)]
+    G = [[0.0 for _ in range(n)] for _ in range(n)]
+    for i in range(n):
+        for j in range(n):
+            G[i][j] = sum(A[k][i] * A[k][j] for k in range(n))
+            if i == j:
+                G[i][j] += n
+    return G
+
+def matvec(G, v):
+    n = len(v)
+    return [sum(G[i][j] * v[j] for j in range(n)) for i in range(n)]
+
+def inner_product(G, x, y):
+    # <x, y> = x^T G y
+    Gy = matvec(G, y)
+    return sum(x[i] * Gy[i] for i in range(len(x)))
+
+def norm(G, v):
+    return math.sqrt(inner_product(G, v, v))
+
+def random_vector(n):
+    return [random.uniform(-1, 1) for _ in range(n)]
+
+def random_unit_vector(G, n):
+    v = random_vector(n)
+    nrm = norm(G, v)
+    if nrm == 0:
+        return random_unit_vector(G, n)
+    return [x / nrm for x in v]
+
+def generate_hilbert_space(dim=4, num_samples=5):
+    # Identity basis for simplicity
+    basis = [[1 if i == j else 0 for j in range(dim)] for i in range(dim)]
+
+    # Random symmetric positive-definite metric
+    G = random_positive_definite_matrix(dim)
+
+    # Simple 4-level decomposition if dim == 4
+    levels = {}
+    if dim == 4:
+        levels = {
+            "L1": [0],
+            "L2": [1],
+            "L3": [2],
+            "L4": [3]
+        }
+    else:
+        levels = {"L_all": list(range(dim))}
+
+    # Geometric samples: random unit vectors
+    samples = {
+        "unit_vectors": [random_unit_vector(G, dim) for _ in range(num_samples)]
+    }
+
+    hilbert_obj = {
+        "dimension": dim,
+        "basis": basis,
+        "metric": G,
+        "levels": levels,
+        "samples": samples
+    }
+    return hilbert_obj
+
+if __name__ == "__main__":
+    # You can tweak these
+    dim = 4
+    num_samples = 10
+
+    H = generate_hilbert_space(dim=dim, num_samples=num_samples)
+    print(json.dumps(H, indent=2))
+

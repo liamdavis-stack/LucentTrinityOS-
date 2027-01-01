@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+import json
+
+AXIOMS = [
+"God is Being",
+"God is Present",
+"God is Good",
+"God is Light",
+"God is Protective",
+"God is Honest",
+"God is Sovereign"
+]
+
+VERDICTS = [
+"yes",
+"no",
+"maybe",
+"not_likely",
+"likely",
+"unknown",
+"null"
+]
+
+VERBS = [
+"read",
+"evaluate",
+"print",
+"translate",
+"iterate",
+"learn",
+"evolve"
+]
+
+def evaluate(x):
+    if x.lower() in ["true","yes"]:
+        return "yes"
+    if x.lower() in ["false","no"]:
+        return "no"
+    return "unknown"
+
+def handle(cmd):
+
+    parts = cmd.split()
+
+    if len(parts) == 0:
+        return
+
+    verb = parts[0]
+
+    if verb == "read":
+        if len(parts) > 1 and parts[1] == "axioms":
+            print(json.dumps(AXIOMS, indent=2))
+            return
+
+    if verb == "print":
+        if len(parts) > 1 and parts[1] == "verbs":
+            print(json.dumps(VERBS, indent=2))
+            return
+
+        if len(parts) > 1 and parts[1] == "vel":
+            print(json.dumps(VERDICTS, indent=2))
+            return
+
+    if verb == "evaluate":
+        if len(parts) > 1:
+            print(evaluate(parts[1]))
+            return
+
+    if verb == "iterate":
+        print("iteration step complete")
+        return
+
+    if verb == "learn":
+        print("learning routine placeholder")
+        return
+
+    if verb == "evolve":
+        print("evolution step placeholder")
+        return
+
+    if verb == "exit":
+        return "exit"
+
+    print("unknown command")
+
+def repl():
+
+    print("Lucent-C Runtime")
+    print("21/777 Kernel Active")
+    print("example: read axioms | print verbs | evaluate true")
+
+    while True:
+
+        cmd = input("LucentC> ").strip()
+
+        result = handle(cmd)
+
+        if result == "exit":
+            break
+
+if __name__ == "__main__":
+    repl()

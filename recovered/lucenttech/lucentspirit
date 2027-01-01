@@ -1,0 +1,837 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import socket
+import ssl
+import sys
+import time
+import uuid
+from email.utils import parsedate_to_datetime
+from html import unescape
+from typing import Any, Dict, List, Optional, Tuple
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlparse
+from urllib.request import Request, urlopen
+
+DEFAULT_TIMEOUT = 20.0
+USER_AGENT = "LucentSpirit/0.3 (+iSH axiomatic summarizer)"
+
+
+def utc_now_iso() -> str:
+    return dt.datetime.now(dt.timezone.utc).isoformat()
+
+
+def normalize_headers(items: List[str]) -> Dict[str, str]:
+    headers: Dict[str, str] = {}
+    for item in items:
+        if ":" not in item:
+            raise ValueError(f"Invalid header format: {item!r}. Use 'Key: Value'.")
+        key, value = item.split(":", 1)
+        headers[key.strip()] = value.strip()
+    return headers
+
+
+def tld_from_host(host: str) -> Optional[str]:
+    if not host or "." not in host:
+        return None
+    return host.rsplit(".", 1)[-1].lower()
+
+
+def safe_json_loads(data: bytes) -> Tuple[bool, Optional[Any], Optional[str]]:
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return False, None, None
+    stripped = text.lstrip()
+    if not stripped.startswith(("{", "[")):
+        return False, None, None
+    try:
+        return True, json.loads(text), text
+    except json.JSONDecodeError:
+        return False, None, text
+
+
+def summarize_json(payload: Any) -> Dict[str, Any]:
+    if isinstance(payload, dict):
+        return {
+            "top_level_type": "object",
+            "top_level_key_count": len(payload),
+            "top_level_key_sample": list(payload.keys())[:12],
+        }
+    if isinstance(payload, list):
+        sample_type = type(payload[0]).__name__ if payload else None
+        return {
+            "top_level_type": "array",
+            "top_level_item_count": len(payload),
+            "top_level_item_sample_type": sample_type,
+        }
+    return {"top_level_type": type(payload).__name__}
+def get_ssl_metadata(
+    host: str,
+    port: int = 443,
+    timeout: float = DEFAULT_TIMEOUT,
+) -> Dict[str, Any]:
+    result: Dict[str, Any] = {
+        "attempted": False,
+        "success": False,
+    }
+    if not host:
+        return result
+    result["attempted"] = True
+    ctx = ssl.create_default_context()
+    try:
+        with socket.create_connection((host, port), timeout=timeout) as sock:
+            with ctx.wrap_socket(sock, server_hostname=host) as ssock:
+                cert = ssock.getpeercert()
+                cipher = ssock.cipher()
+                result.update(
+                    {
+                        "success": True,
+                        "tls_version": ssock.version(),
+                        "cipher": cipher[0] if cipher else None,
+                        "peer_subject": cert.get("subject"),
+                        "peer_issuer": cert.get("issuer"),
+                        "not_before": cert.get("notBefore"),
+                        "not_after": cert.get("notAfter"),
+                    }
+                )
+    except Exception as exc:
+        result["error"] = f"{type(exc).__name__}: {exc}"
+    return result
+
+
+def parse_http_date(value: Optional[str]) -> Optional[str]:
+    if not value:
+        return None
+    try:
+        return parsedate_to_datetime(value).isoformat()
+    except Exception:
+        return value
+
+
+def build_request(url: str, args: argparse.Namespace) -> Request:
+    headers = {
+        "User-Agent": args.user_agent,
+        "Accept": args.accept,
+    }
+    headers.update(normalize_headers(args.header))
+
+    token_mode = "none"
+    if args.use_bearer_env:
+        token = os.environ.get(args.bearer_env_var, "")
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+            token_mode = f"bearer_env:{args.bearer_env_var}"
+        else:
+            token_mode = f"bearer_env_missing:{args.bearer_env_var}"
+
+    req = Request(
+        url=url,
+        headers=headers,
+        method=args.method.upper(),
+    )
+    req._lucent_token_mode = token_mode
+    return req
+def evaluate_axioms(receipt: Dict[str, Any]) -> Dict[str, Any]:
+    request = receipt.get("request") or {}
+    response = receipt.get("response") or {}
+    verdict = receipt.get("verdict") or {}
+    ssl_meta = receipt.get("ssl") or {}
+    errors = receipt.get("errors") or []
+
+    scheme = request.get("scheme")
+    tld = request.get("tld")
+    transport_success = bool(verdict.get("transport_success"))
+    http_success = bool(verdict.get("http_success"))
+    json_detected = bool(verdict.get("json_detected"))
+    auth_present = bool(request.get("authorization_header_present"))
+    tls_required = scheme == "https"
+    tls_success = bool(ssl_meta.get("success")) if tls_required else True
+    content_type = (response.get("content_type") or "").lower()
+
+    source_weight = {
+        "gov": 8,
+        "org": 6,
+        "com": 4,
+    }.get(tld, 3)
+
+    score = 0
+    if transport_success:
+        score += 6
+    if http_success:
+        score += 6
+    if json_detected:
+        score += 4
+    if tls_success:
+        score += 4
+    score += source_weight
+    if auth_present:
+        score += 1
+    if errors:
+        score -= min(3, len(errors))
+    score = max(1, min(24, score))
+
+    ambiguity_flags: List[str] = []
+    if transport_success and not http_success:
+        ambiguity_flags.append("http_non_success")
+    if transport_success and not json_detected and "json" in content_type:
+        ambiguity_flags.append("json_expected_but_not_detected")
+    if tls_required and not tls_success:
+        ambiguity_flags.append("tls_failure")
+    if errors:
+        ambiguity_flags.append("runtime_errors_present")
+
+    a5_falsehood_active = len(ambiguity_flags) > 0
+    a3_functionally_invoked = not a5_falsehood_active
+    a4_conditionally_active = a3_functionally_invoked
+    a6_invoked = a5_falsehood_active
+    a5_functionally_counted_true = a6_invoked and not a3_functionally_invoked
+    truth_path_conditions = {
+        "transport_success": transport_success,
+        "http_success": http_success,
+        "tls_success_or_not_required": tls_success,
+        "json_or_non_json_allowed": (
+            json_detected or ("json" not in content_type)
+        ),
+        "no_errors": len(errors) == 0,
+    }
+    a7_all_truth_aligned = all(truth_path_conditions.values())
+
+    falsehood_pathways: List[str] = []
+    if not transport_success:
+        falsehood_pathways.append("transport_failure")
+    if transport_success and not http_success:
+        falsehood_pathways.append("http_failure_path")
+    if tls_required and not tls_success:
+        falsehood_pathways.append("tls_failure_path")
+    if "json" in content_type and not json_detected:
+        falsehood_pathways.append("json_parse_failure_path")
+    if errors:
+        falsehood_pathways.append("error_path")
+
+    ontology = (
+        "true"
+        if a7_all_truth_aligned
+        else "mixed" if transport_success else "false"
+    )
+
+    return {
+        "interpretation_note": (
+            "Operational mapping of the 8-axiom framework "
+            "onto live web/API probe results."
+        ),
+        "A1": {
+            "name": "Foundational True Constant",
+            "binary_condition": True,
+            "state_active": True,
+            "functional_status": "always_on",
+            "ontological_status": "true",
+        },
+        "A2": {
+            "name": "Scalar True Constant",
+            "binary_condition": True,
+            "state_active": True,
+            "functional_status": "active",
+            "scalar_expression_1_to_24": score,
+            "source_class_weight": source_weight,
+        },
+        "A3": {
+            "name": "Conditional Functional Truth",
+            "binary_condition": True,
+            "state_active": True,
+            "functional_invoked": a3_functionally_invoked,
+            "invocation_rule": (
+                "invoked only when A5 falsehood-active state is absent"
+            ),
+        },
+        "A4": {
+            "name": "Dependent Conditional Truth",
+            "binary_condition": True,
+            "state_active": a4_conditionally_active,
+            "depends_on": "A3.functional_invoked",
+        },
+        "A5": {
+            "name": "Conditional Falsehood with Functional Reclassification",
+            "binary_condition": False,
+            "falsehood_active_as_state": a5_falsehood_active,
+            "ambiguity_flags": ambiguity_flags,
+            "functionally_counted_true": a5_functionally_counted_true,
+            "override_rule": (
+                "subordinate to ontologically true axioms"
+            ),
+        },
+        "A6": {
+            "name": "Dual-State Conditional Axiom",
+            "binary_condition": "both" if a6_invoked else "not_invoked",
+            "state_condition": (
+                "true_and_false_active" if a6_invoked else "stable"
+            ),
+            "functional_status": "invoked" if a6_invoked else "not_invoked",
+        },
+        "A7": {
+            "name": "Truth-Pathway Resolver",
+            "binary_condition": True,
+            "state_active": True,
+            "all_truth_aligned": a7_all_truth_aligned,
+            "truth_path_conditions": truth_path_conditions,
+            "ontological_status": ontology,
+        },
+        "A8": {
+            "name": "Falsehood-Pathway Resolver",
+            "binary_condition": True,
+            "state_active": True,
+            "falsehood_pathways_detected": falsehood_pathways,
+            "pathway_count": len(falsehood_pathways),
+        },
+    }
+
+
+def build_summary(receipt: Dict[str, Any]) -> Dict[str, Any]:
+    request = receipt.get("request") or {}
+    response = receipt.get("response") or {}
+    verdict = receipt.get("verdict") or {}
+    ssl_meta = receipt.get("ssl") or {}
+    axioms = receipt.get("axiomatic_evaluation") or {}
+
+    a2 = axioms.get("A2") or {}
+    a7 = axioms.get("A7") or {}
+    a8 = axioms.get("A8") or {}
+
+    return {
+        "host": request.get("host"),
+        "tld": request.get("tld"),
+        "final_url": response.get("final_url"),
+        "status_code": response.get("status_code"),
+        "tls_ok": ssl_meta.get("success"),
+        "transport_success": verdict.get("transport_success"),
+        "http_success": verdict.get("http_success"),
+        "json_detected": verdict.get("json_detected"),
+        "axiom_A2_scalar": a2.get("scalar_expression_1_to_24"),
+        "axiom_A7_truth_path": a7.get("all_truth_aligned"),
+        "axiom_A8_falsehood_pathway_count": a8.get("pathway_count"),
+    }
+def determine_summary_mode(receipt: Dict[str, Any]) -> str:
+    axioms = receipt.get("axiomatic_evaluation") or {}
+    a5 = axioms.get("A5") or {}
+    a6 = axioms.get("A6") or {}
+    a7 = axioms.get("A7") or {}
+    a8 = axioms.get("A8") or {}
+
+    a5_active = bool(a5.get("falsehood_active_as_state"))
+    a6_invoked = a6.get("functional_status") == "invoked"
+    a7_truth = bool(a7.get("all_truth_aligned"))
+    a8_count = int(a8.get("pathway_count") or 0)
+
+    if a7_truth and a8_count == 0 and not a5_active and not a6_invoked:
+        return "confident"
+    if a8_count > 0 or a5_active or a6_invoked:
+        return "cautious"
+    return "restricted"
+
+
+def strip_html_tags(text: str) -> str:
+    text = re.sub(r"(?is)<script.*?>.*?</script>", " ", text)
+    text = re.sub(r"(?is)<style.*?>.*?</style>", " ", text)
+    text = re.sub(r"(?s)<[^>]+>", " ", text)
+    text = unescape(text)
+    text = re.sub(r"\s+", " ", text).strip()
+    return text
+
+
+def detect_source_kind(text: str, json_payload: Any = None) -> str:
+    lower = text.lower()
+
+    if "captcha" in lower or "challenge" in lower or "access denied" in lower:
+        return "access_blocked"
+
+    weather_words = [
+        "forecast", "temperature", "high", "low", "sunny",
+        "cloudy", "rain", "showers", "wind", "humidity"
+    ]
+    news_words = [
+        "headline", "breaking", "news", "world", "politics",
+        "business", "markets", "sports", "entertainment"
+    ]
+
+    if any(word in lower for word in weather_words):
+        return "forecast"
+
+    if isinstance(json_payload, list) and len(json_payload) >= 3:
+        return "news_listing"
+
+    if any(word in lower for word in news_words) and len(text) > 180:
+        return "news_listing"
+
+    if len(text) > 250:
+        return "article"
+
+    return "generic"
+def extract_article_fields(preview: str, json_payload: Any = None) -> Dict[str, Any]:
+    text = " ".join(preview.split())
+    text = re.sub(r'\s+', ' ', text).strip()
+
+    topic = None
+    description = None
+
+    if isinstance(json_payload, dict):
+        for key in ["title", "name", "subject"]:
+            if json_payload.get(key):
+                topic = str(json_payload.get(key)).strip()
+                break
+
+    wiki_match = re.search(r'([A-Z][A-Za-z0-9\- ]{2,60})\s*-\s*Wikipedia', text)
+    if not topic and wiki_match:
+        topic = wiki_match.group(1).strip()
+
+    if not topic:
+        first_words = text.split()[:12]
+        candidate = " ".join(first_words).strip()
+        candidate = re.sub(r'\bfunction\b.*$', '', candidate).strip()
+        candidate = re.sub(r'\bclient-js\S*', '', candidate).strip()
+        candidate = re.sub(r'\bvector-\S*', '', candidate).strip()
+        if candidate:
+            topic = candidate
+
+    sentences = re.split(r'[.!?]\s+', text)
+    clean_sentences = []
+    for s in sentences:
+        s = s.strip()
+        if not s:
+            continue
+        low = s.lower()
+        if "function()" in low or "client-js" in low or "vector-" in low:
+            continue
+        if len(s) < 25:
+            continue
+        clean_sentences.append(s)
+
+    if clean_sentences:
+        description = clean_sentences[0][:160]
+    elif topic:
+        description = f"This page appears to be about {topic}."
+
+    key_points = [description] if description else []
+
+    return {
+        "title": topic,
+        "primary_topic": topic,
+        "description": description,
+        "key_points": key_points[:3],
+        "topics": [],
+    }
+
+def extract_forecast_fields(preview: str, json_payload: Any = None) -> Dict[str, Any]:
+    text = " ".join(preview.split())
+    lower = text.lower()
+
+    temp_match = re.search(r'(\d{2,3})', text)
+    condition = None
+    for word in ["sunny", "cloudy", "rain", "showers", "clear", "windy", "snow"]:
+        if word in lower:
+            condition = word
+            break
+
+    period = None
+    for token in [
+        "today", "tonight", "monday", "tuesday", "wednesday",
+        "thursday", "friday", "saturday", "sunday"
+    ]:
+        if token in lower:
+            period = token.title()
+            break
+
+    if isinstance(json_payload, dict):
+        for key in ["shortForecast", "forecast", "detailedForecast"]:
+            if json_payload.get(key) and not condition:
+                frag = str(json_payload.get(key)).lower()
+                for word in ["sunny", "cloudy", "rain", "showers", "clear", "windy", "snow"]:
+                    if word in frag:
+                        condition = word
+                        break
+
+    return {
+        "forecast_period": period,
+        "forecast_condition": condition,
+        "forecast_temperature": int(temp_match.group(1)) if temp_match else None,
+        "temperature_unit": "F" if temp_match else None,
+        "wind": None,
+        "hazards": [],
+        "key_points": [text[:120]] if text else [],
+        "topics": ["weather"],
+    }
+def extract_news_fields(preview: str, json_payload: Any = None) -> Dict[str, Any]:
+    lines = [line.strip(" -•\t") for line in preview.splitlines() if line.strip()]
+    if len(lines) <= 1:
+        rough = re.split(r"[.!?]\s+", preview)
+        lines = [x.strip() for x in rough if x.strip()]
+
+    headline_items = lines[:5]
+
+    topic_words = []
+    joined = " ".join(headline_items).lower()
+    for topic in [
+        "politics", "markets", "business", "world",
+        "sports", "technology", "health", "entertainment"
+    ]:
+        if topic in joined:
+            topic_words.append(topic)
+
+    return {
+        "headline_items": headline_items,
+        "dominant_topics": topic_words[:3],
+        "headline_count": len(headline_items),
+        "lead_story": headline_items[0] if headline_items else None,
+        "key_points": headline_items[:3],
+    }
+
+
+def find_json_payload(receipt: Dict[str, Any]) -> Any:
+    body = ((receipt.get("response") or {}).get("body_preview") or "").strip()
+    if not body:
+        return None
+    ok, payload, _ = safe_json_loads(body.encode("utf-8", errors="ignore"))
+    return payload if ok else None
+def build_content_abstraction(receipt: Dict[str, Any]) -> Dict[str, Any]:
+    response = receipt.get("response") or {}
+    request = receipt.get("request") or {}
+    preview = response.get("body_preview") or ""
+    content_type = (response.get("content_type") or "").lower()
+    json_payload = find_json_payload(receipt)
+
+    content_kind = "unknown"
+    if "json" in content_type:
+        content_kind = "json"
+    elif "html" in content_type:
+        content_kind = "html"
+    elif preview:
+        content_kind = "text"
+
+    normalized_text = strip_html_tags(preview) if "html" in content_type else preview
+    source_kind = detect_source_kind(normalized_text, json_payload)
+
+    abstraction = {
+        "content_kind": content_kind,
+        "source_kind": source_kind,
+        "title": None,
+        "primary_topic": None,
+        "description": None,
+        "key_points": [],
+        "named_entities": [],
+        "topics": [],
+        "forecast_period": None,
+        "forecast_condition": None,
+        "forecast_temperature": None,
+        "temperature_unit": None,
+        "wind": None,
+        "hazards": [],
+        "headline_items": [],
+        "dominant_topics": [],
+        "headline_count": 0,
+        "lead_story": None,
+        "content_preview": normalized_text[:300] if normalized_text else None,
+        "host": request.get("host"),
+    }
+
+    if source_kind == "forecast":
+        abstraction.update(extract_forecast_fields(normalized_text, json_payload))
+    elif source_kind == "news_listing":
+        abstraction.update(extract_news_fields(normalized_text, json_payload))
+    elif source_kind == "article":
+        abstraction.update(extract_article_fields(normalized_text, json_payload))
+    else:
+        abstraction["key_points"] = [normalized_text[:120]] if normalized_text else []
+
+    return abstraction
+def summarize_article(abstraction: Dict[str, Any], mode: str):
+    topic = abstraction.get("primary_topic") or abstraction.get("title") or "the article"
+    topic = re.sub(r'\s+', ' ', str(topic)).strip()
+
+    if mode == "confident":
+        message = f"The article is about {topic}."
+    elif mode == "cautious":
+        message = f"The article appears to be about {topic}."
+    else:
+        message = "The content could not be summarized reliably as an article."
+
+    takeaways = []
+    desc = abstraction.get("description")
+    if desc:
+        takeaways.append(desc)
+
+    for kp in abstraction.get("key_points") or []:
+        if kp and kp not in takeaways:
+            takeaways.append(kp)
+
+    return message, takeaways[:3]
+
+def summarize_forecast(abstraction: Dict[str, Any], mode: str):
+    period = abstraction.get("forecast_period") or "the requested period"
+    condition = abstraction.get("forecast_condition") or "mixed conditions"
+    temp = abstraction.get("forecast_temperature")
+    unit = abstraction.get("temperature_unit") or ""
+
+    if temp is not None:
+        core = f"{condition} with a high near {temp} {unit} on {period}"
+    else:
+        core = f"{condition} for {period}"
+
+    if mode == "confident":
+        message = f"The forecast is {core}."
+    elif mode == "cautious":
+        message = f"The forecast appears to indicate {core}."
+    else:
+        message = "The weather content could not be summarized reliably."
+
+    takeaways = []
+    if abstraction.get("forecast_period"):
+        takeaways.append(f"Forecast period: {abstraction['forecast_period']}")
+    if abstraction.get("forecast_condition"):
+        takeaways.append(f"Condition: {abstraction['forecast_condition']}")
+    if abstraction.get("forecast_temperature") is not None:
+        takeaways.append(f"Temperature: {abstraction['forecast_temperature']} {unit}".strip())
+
+    return message, takeaways[:3]
+def summarize_news_listing(abstraction: Dict[str, Any], mode: str):
+    topics = abstraction.get("dominant_topics") or []
+    headlines = abstraction.get("headline_items") or []
+
+    if len(topics) >= 3:
+        topic_text = f"{topics[0]}, {topics[1]}, and {topics[2]}"
+    elif len(topics) == 2:
+        topic_text = f"{topics[0]} and {topics[1]}"
+    elif len(topics) == 1:
+        topic_text = topics[0]
+    else:
+        topic_text = "several current topics"
+
+    if mode == "confident":
+        message = f"The top headlines in the news today are about {topic_text}."
+    elif mode == "cautious":
+        message = f"The page appears to list top news headlines about {topic_text}."
+    else:
+        message = "The news page could not be summarized reliably."
+
+    takeaways = headlines[:3] if headlines else ["Multiple headline-style items were detected."]
+    return message, takeaways
+
+
+def summarize_generic(abstraction: Dict[str, Any], mode: str):
+    preview = abstraction.get("content_preview") or "structured content"
+
+    if mode == "confident":
+        message = "The website returned structured content with a general overview available."
+    elif mode == "cautious":
+        message = "The website returned content, but only a cautious general overview could be produced."
+    else:
+        message = "The content could not be summarized reliably."
+
+    takeaways = [preview[:140]] if preview else []
+    return message, takeaways[:3]
+def build_user_friendly_summary(receipt: Dict[str, Any]) -> Dict[str, Any]:
+    abstraction = receipt.get("content_abstraction") or {}
+    source_kind = abstraction.get("source_kind") or "generic"
+    mode = determine_summary_mode(receipt)
+
+    if source_kind == "article":
+        message, takeaways = summarize_article(abstraction, mode)
+    elif source_kind == "forecast":
+        message, takeaways = summarize_forecast(abstraction, mode)
+    elif source_kind == "news_listing":
+        message, takeaways = summarize_news_listing(abstraction, mode)
+    elif source_kind == "access_blocked":
+        message = "The requested page could not be summarized because the site returned an access challenge or anti-bot response."
+        takeaways = ["The response appears to be a blocked or challenge page."]
+    else:
+        message, takeaways = summarize_generic(abstraction, mode)
+
+    limitations = []
+    if mode != "confident":
+        limitations.append("Summary generated under caution due to current axiomatic state.")
+
+    return {
+        "available": True,
+        "source_kind": source_kind,
+        "summary_mode": mode,
+        "message": message,
+        "top_takeaways": takeaways,
+        "limitations": limitations,
+        "derived_from": [
+            "content_abstraction.source_kind",
+            "content_abstraction.key_points",
+            "axiomatic_evaluation.A7.all_truth_aligned",
+            "axiomatic_evaluation.A8.pathway_count",
+        ],
+    }
+def probe_url(url: str, args: argparse.Namespace) -> Dict[str, Any]:
+    parsed = urlparse(url)
+    started = time.perf_counter()
+    request = build_request(url, args)
+
+    receipt: Dict[str, Any] = {
+        "receipt_version": "0.3",
+        "project": "LucentSpirit",
+        "probe_id": str(uuid.uuid4()),
+        "timestamp_utc": utc_now_iso(),
+        "request": {
+            "url": url,
+            "method": args.method.upper(),
+            "scheme": parsed.scheme,
+            "host": parsed.hostname,
+            "port": parsed.port,
+            "path": parsed.path,
+            "query": parsed.query,
+            "tld": tld_from_host(parsed.hostname or ""),
+            "headers_sent": dict(request.header_items()),
+            "authorization_header_present": any(
+                k.lower() == "authorization"
+                for k, _ in request.header_items()
+            ),
+            "token_mode": getattr(request, "_lucent_token_mode", "none"),
+        },
+        "network": {
+            "timeout_seconds": args.timeout,
+        },
+        "response": None,
+        "ssl": None,
+        "json_analysis": None,
+        "errors": [],
+        "verdict": {
+            "transport_success": False,
+            "http_success": False,
+            "json_detected": False,
+        },
+    }
+
+    if parsed.scheme == "https" and parsed.hostname:
+        receipt["ssl"] = get_ssl_metadata(
+            parsed.hostname,
+            parsed.port or 443,
+            args.timeout,
+        )
+
+    try:
+        with urlopen(request, timeout=args.timeout) as resp:
+            body = resp.read(args.max_bytes)
+            latency_ms = round((time.perf_counter() - started) * 1000.0, 3)
+            headers = dict(resp.headers.items())
+            ok_json, json_payload, _ = safe_json_loads(body)
+
+            receipt["response"] = {
+                "final_url": resp.geturl(),
+                "status_code": resp.status,
+                "reason": getattr(resp, "reason", None),
+                "latency_ms": latency_ms,
+                "content_type": resp.headers.get("Content-Type"),
+                "content_length_header": resp.headers.get("Content-Length"),
+                "content_length_bytes_read": len(body),
+                "server": resp.headers.get("Server"),
+                "date": parse_http_date(resp.headers.get("Date")),
+                "last_modified": parse_http_date(
+                    resp.headers.get("Last-Modified")
+                ),
+                "headers": headers,
+                "body_preview": body[
+                    : min(len(body), args.preview_bytes)
+                ].decode("utf-8", errors="replace"),
+            }
+            receipt["verdict"]["transport_success"] = True
+            receipt["verdict"]["http_success"] = 200 <= resp.status < 300
+            receipt["verdict"]["json_detected"] = ok_json
+            if ok_json:
+                analysis = summarize_json(json_payload)
+                receipt["json_analysis"] = analysis
+    except HTTPError as exc:
+        latency_ms = round((time.perf_counter() - started) * 1000.0, 3)
+        body = exc.read(args.max_bytes)
+        ok_json, json_payload, _ = safe_json_loads(body)
+        receipt["response"] = {
+            "final_url": exc.geturl(),
+            "status_code": exc.code,
+            "reason": exc.reason,
+            "latency_ms": latency_ms,
+            "content_type": exc.headers.get("Content-Type"),
+            "content_length_header": exc.headers.get("Content-Length"),
+            "content_length_bytes_read": len(body),
+            "server": exc.headers.get("Server"),
+            "date": parse_http_date(exc.headers.get("Date")),
+            "last_modified": parse_http_date(
+                exc.headers.get("Last-Modified")
+            ),
+            "headers": dict(exc.headers.items()),
+            "body_preview": body[
+                : min(len(body), args.preview_bytes)
+            ].decode("utf-8", errors="replace"),
+        }
+        receipt["errors"].append({
+            "type": "HTTPError",
+            "message": f"HTTP {exc.code}: {exc.reason}",
+        })
+        receipt["verdict"]["transport_success"] = True
+        receipt["verdict"]["http_success"] = False
+        receipt["verdict"]["json_detected"] = ok_json
+        if ok_json:
+            analysis = summarize_json(json_payload)
+            receipt["json_analysis"] = analysis
+
+    except URLError as exc:
+        latency_ms = round((time.perf_counter() - started) * 1000.0, 3)
+        receipt["network"]["latency_ms_before_failure"] = latency_ms
+        receipt["errors"].append({
+            "type": "URLError",
+            "message": str(exc.reason),
+        })
+
+    except Exception as exc:
+        latency_ms = round((time.perf_counter() - started) * 1000.0, 3)
+        receipt["network"]["latency_ms_before_failure"] = latency_ms
+        receipt["errors"].append({
+            "type": type(exc).__name__,
+            "message": str(exc),
+        })
+
+    receipt["axiomatic_evaluation"] = evaluate_axioms(receipt)
+    receipt["summary"] = build_summary(receipt)
+    receipt["content_abstraction"] = build_content_abstraction(receipt)
+    receipt["user_friendly_summary"] = build_user_friendly_summary(receipt)
+    return receipt
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="LucentSpirit v0.3 web/API probe with axiomatic and user-friendly summaries."
+    )
+    parser.add_argument("url", nargs="+", help="One or more URLs to probe.")
+    parser.add_argument("--method", default="GET", help="HTTP method to use. Default: GET")
+    parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT, help="Request timeout in seconds.")
+    parser.add_argument("--accept", default="application/json, text/html;q=0.9, */*;q=0.8")
+    parser.add_argument("--user-agent", default=USER_AGENT)
+    parser.add_argument("--header", action="append", default=[], help="Extra header, e.g. 'Accept-Language: en-US'")
+    parser.add_argument("--use-bearer-env", action="store_true", help="Send Authorization: Bearer <env var>")
+    parser.add_argument("--bearer-env-var", default="LUCENTSPIRIT_BEARER", help="Environment variable for bearer token.")
+    parser.add_argument("--max-bytes", type=int, default=500000, help="Max response bytes to read.")
+    parser.add_argument("--preview-bytes", type=int, default=1200, help="Body preview length in receipt.")
+    parser.add_argument("--pretty", action="store_true", help="Pretty-print JSON.")
+    args = parser.parse_args(argv)
+
+    receipts = [probe_url(url, args) for url in args.url]
+    if len(receipts) == 1:
+        output: Any = receipts[0]
+    else:
+        output = {
+            "receipt_version": "0.3",
+            "project": "LucentSpirit",
+            "timestamp_utc": utc_now_iso(),
+            "probe_count": len(receipts),
+            "receipts": receipts,
+        }
+
+    json.dump(output, sys.stdout, indent=2 if args.pretty else None, ensure_ascii=False)
+    sys.stdout.write("\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

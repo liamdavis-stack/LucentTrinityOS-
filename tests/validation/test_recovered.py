@@ -1,0 +1,45 @@
+import ast
+import subprocess
+import sys
+
+import pytest
+
+DAMAGED = {"ltos_christos_quantum_kernel.py", "bootstrap_lucentghost.py"}
+
+
+@pytest.fixture
+def folder(request):
+    return request.config.rootpath / "recovered"
+
+
+def test_recovered_programs_parse(folder):
+    checked = 0
+    for path in folder.rglob("*"):
+        if not path.is_file() or path.name in DAMAGED:
+            continue
+        text = path.read_text(encoding="utf-8")
+        if path.suffix == ".py" or text.startswith("#!/usr/bin/env python3"):
+            ast.parse(text, str(path))
+            checked += 1
+    assert checked > 25
+
+
+def test_repaired_repl_runs_each_line_once(folder):
+    done = subprocess.run(
+        [sys.executable, str(folder / "lucent_repl.py")], text=True, capture_output=True,
+        input="x = []\nx.append(1)\nlen(x)\n1/0\n:quit\n", timeout=30)
+    assert ">>> 1\n" in done.stdout and "ZeroDivisionError" in done.stderr
+
+
+def test_repaired_erss_runs(folder):
+    done = subprocess.run([sys.executable, str(folder / "lucent_erss_v01.py")],
+                          text=True, capture_output=True, timeout=30)
+    assert done.returncode == 0 and "BOSS1111 preserved Agent I." in done.stdout
+
+
+def test_recovered_circuits_run(folder):
+    pytest.importorskip("qiskit")
+    for path in sorted((folder / "qiskit_display").glob("*.py")):
+        scope = {"print": lambda *a: None}
+        exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"), scope)
+        assert scope["qc"].num_qubits >= 2

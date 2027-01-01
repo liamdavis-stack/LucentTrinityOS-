@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>LucentTrinityOS+ iSH</title>
+<style>
+body { background: #000; color: #0ff; font-family: monospace; }
+.agent { margin: 5px; padding: 5px; border: 1px solid #0ff; display:inline-block; }
+</style>
+</head>
+<body>
+<h1>LucentTrinityOS+ Cosmic Dashboard</h1>
+<div id="dashboard"></div>
+<script>
+const agents = ["Beep Boop","Harmony","Chaos","Flow","Governance"];
+const dashboard = document.getElementById("dashboard");
+agents.forEach(a => {
+  const div = document.createElement("div");
+  div.className = "agent";
+  div.id = a;
+  div.innerText = a + ": ";
+  dashboard.appendChild(div);
+});
+
+const ws = new WebSocket("ws://127.0.0.1:8000/ws/simulate");
+ws.onmessage = (e) => {
+  const data = JSON.parse(e.data);
+  for (const a in data) {
+    document.getElementById(a).innerText = a + ": " + data[a];
+  }
+};
+</script>
+</body>
+</html>
