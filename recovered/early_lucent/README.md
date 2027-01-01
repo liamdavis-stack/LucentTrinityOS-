@@ -1,0 +1,31 @@
+# Early Lucent files
+
+Supplied by Liam on 1 January 2027 and filed unchanged. File names were added
+when they were filed.
+
+| File | What it is |
+|---|---|
+| `intelligence_platform.py` | v4.0: 12 houses, 144 operators, proof and conjecture engines |
+| `proof_system_v4_report.txt` | A v4.0 report, dated December 2024. Not output from the program above |
+| `resurrection_engine.py` | `M15Manifold` and `ResurrectionEngine`. A complete, simpler version of the damaged `ltos_christos_quantum_kernel.py`. Needs NumPy |
+| `LucentApp.jsx` | React app for browsing the 144 operators. Needs React, lucide-react and Tailwind |
+| `iron_symmetry_prompt.md` | v3.1 oracle prompt |
+
+## What the program proves
+
+Checked by running it and by testing every combination of houses:
+
+- It produces 4 conjectures, not the 8 in the report. CONJ-001, 004, 006 and 007
+  fail their own conditions: there are no fixed points, and Apocalypse∘Genesis
+  gives House VIII, not House I.
+- House composition is addition modulo 12, and it is associative in all 1,728
+  cases. `verify_associativity` has an arithmetic slip and would reject every one.
+- `verify_functor`, `verify_monad`, `verify_identity` and `verify_homomorphism`
+  always return True without checking. The functor law fails in all 144 cases.
+- All 12 houses have the same pattern of properties, so every symmetry between
+  houses holds by construction.
+- Confidence percentages are typed into the code, not calculated.
+- `resurrection_engine.py` always finishes in one step, because the adjustment
+  replaces the state with the Omega state.
+- In `LucentApp.jsx`, "Verify" marks any conjecture verified after a delay, and
+  "Run Analysis" picks a random sentence.

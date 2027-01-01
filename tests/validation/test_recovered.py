@@ -43,3 +43,11 @@ def test_recovered_circuits_run(folder):
         scope = {"print": lambda *a: None}
         exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"), scope)
         assert scope["qc"].num_qubits >= 2
+
+
+def test_early_platform_runs(folder):
+    done = subprocess.run(
+        [sys.executable, "-W", "ignore", str(folder / "early_lucent" / "intelligence_platform.py")],
+        text=True, capture_output=True, timeout=30, encoding="utf-8")
+    assert done.returncode == 0, done.stderr
+    assert "144 operators loaded" in done.stdout and "4 conjectures generated" in done.stdout

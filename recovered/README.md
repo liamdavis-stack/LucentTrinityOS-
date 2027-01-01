@@ -15,6 +15,7 @@ The first commit that added this folder holds the originals, unchanged.
 | `lucent`, `lucent_demo.py`, `lucent_repl.py` | Lucent-C and LucentGhost prompts |
 | `lucenttrinityos_ish/` | FastAPI dashboard. Needs the packages in its `requirements.txt` |
 | `lucentghost_bootstrap/` | Original LucentGhost installer, with the 20-map DOOM list |
+| `early_lucent/` | 144-operator platform, resurrection engine, React app and v3.1 prompt. See its README |
 | `manifests/` | Manifests and glossary from the old `/root` repository |
 
 These files are kept as history. The axiom engine, operators and LucentGhost
