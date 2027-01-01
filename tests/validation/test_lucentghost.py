@@ -77,3 +77,23 @@ def test_a_new_axiom_governs_glassbit(root):
     assert done.returncode == 0, done.stderr
     assert "Refused: operator 'cnot' breaks SHARE. State unchanged." in done.stdout
     assert '"10": 1.0' in done.stdout
+
+
+@pytest.mark.parametrize("label, value", [
+    ("yes", 1), ("no", 2), ("maybe", 3), ("not_likely", 4), ("likely", 5), ("unable", 6), ("empty", 7)])
+def test_7vel_verdicts_match_the_readme_numbering(label, value):
+    done = subprocess.run([sys.executable, "-B", str(REPO_ROOT / "lucentghost/bin/7vel"), label, "why"],
+                          capture_output=True, text=True, timeout=30)
+    assert done.returncode == 0, done.stderr
+    verdict = json.loads(done.stdout)["verdict"]
+    assert verdict == {"value": value, "label": label.upper(), "reason": "why", "basis": "evidence"}
+
+
+def test_7vel_formats_stdin_and_invalid_verdicts():
+    def run(*args, text=""):
+        return subprocess.run([sys.executable, "-B", str(REPO_ROOT / "lucentghost/bin/7vel"), *args],
+                              input=text, capture_output=True, text=True, timeout=30)
+    assert "verdict: LIKELY (5) basis=inference" in run("likely", "--basis", "inference", "--out", "lucent").stdout
+    assert json.loads(run("yes", "-", "--compact", text="piped\n").stdout)["verdict"]["reason"] == "piped"
+    bad = run("perhaps")
+    assert bad.returncode == 1 and json.loads(bad.stdout)["payload"]["error"] == "invalid_verdict"
