@@ -1,0 +1,44 @@
+{
+  "id": "CONTINUITY",
+  "version": 1,
+  "status": "active",
+  "title": "Identity continuity",
+  "statement": "Every part of a state present before an operator still exists after it, and no part has a negative weight.",
+  "rule": "all(k in keys(after) for k in keys(before)) and all(v >= 0 for v in values(after))",
+  "symbolic": "",
+  "applies_to": [
+    "*"
+  ],
+  "holds": [
+    [
+      {
+        "000": 256
+      },
+      {
+        "000": 240,
+        "111": 16
+      }
+    ]
+  ],
+  "breaks": [
+    [
+      {
+        "000": 256,
+        "111": 256
+      },
+      {
+        "000": 512
+      }
+    ],
+    [
+      {
+        "000": 1,
+        "111": 1
+      },
+      {
+        "000": 3,
+        "111": -1
+      }
+    ]
+  ]
+}

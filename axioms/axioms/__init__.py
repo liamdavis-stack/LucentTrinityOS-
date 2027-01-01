@@ -1,1 +1,0 @@
-# Axioms: continuity, conservation

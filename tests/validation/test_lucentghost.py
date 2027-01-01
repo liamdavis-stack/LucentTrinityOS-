@@ -1,0 +1,63 @@
+import json
+import shutil
+import subprocess
+import sys
+
+import pytest
+
+from src.axiom_engine.injection import REPO_ROOT, Canon
+
+
+def _run(root, script, keys):
+    return subprocess.run([sys.executable, "-B", str(root / "lucentghost" / script)], input=keys,
+                          cwd=root.parent, capture_output=True, text=True, timeout=60)
+
+
+@pytest.fixture
+def root(tmp_path):
+    for part in ("lucentghost", "src", "axioms", "registry"):
+        shutil.copytree(REPO_ROOT / part, tmp_path / "repo" / part)
+    return tmp_path / "repo"
+
+
+def test_menu_opens_modules_and_names_missing_files(root):
+    done = _run(root, "lucentghost_v0_2.py", "7\n1\n7\nq\n4\n0\n")
+    assert done.returncode == 0, done.stderr
+    assert "TEMPLEBUILDERPLUS OUTPUT" in done.stdout
+    if not (root / "lucentghost" / "lucent_operators.py").exists():
+        assert "'lucent_operators' is not in this repository" in done.stdout
+
+
+def test_temple_receipt_records_the_axioms_in_force(root):
+    saves = root / "lucentghost" / "saves"
+    before = set(saves.iterdir())
+    done = _run(root, "templebuilderplus.py", "1\n7\ns\nq\n")
+    assert done.returncode == 0, done.stderr
+    (new,) = set(saves.iterdir()) - before
+    stamp = json.loads(new.read_text())["governance"]
+    assert stamp["axioms_in_force"] == [a["id"] for a in Canon(root).active()]
+    assert stamp["transitions"] == []
+
+
+def test_glassbit_runs_governed_circuits(root):
+    keys = "3\n4\n\nH 0\nCNOT 0 1\nCNOT 1 2\nCNOT 2 3\nOP theta_entanglement_exchange\n\n0\n"
+    done = _run(root, "lucentghost_v0_2.py", "8\n" + keys + "0\n")
+    assert done.returncode == 0, done.stderr
+    receipt = json.loads(done.stdout[done.stdout.index("{\n"):done.stdout.index("\n}") + 2])
+    assert receipt["fidelity_to_ghz_same_n"] == 1.0
+    checks = receipt["governance"]["transitions"]
+    assert [c["operator"] for c in checks] == ["hadamard"] + ["cnot"] * 3 + ["theta_entanglement_exchange"]
+    assert all(all(c["axioms"].values()) and c["axioms"] for c in checks)
+
+
+def test_a_new_axiom_governs_glassbit(root):
+    Canon(root).inject({
+        "id": "SHARE", "title": "Share", "applies_to": ["cnot"],
+        "statement": "No part holds more than seven tenths of the weight.",
+        "rule": "max(values(after)) <= 0.7 * total(after)",
+        "holds": [[[1, 0], [0.6, 0.8]]], "breaks": [[[1, 0], [0, 1]]],
+    })
+    done = _run(root, "lucentghost_v0_2.py", "8\n3\n2\n\nX 0\nCNOT 0 1\n\n0\n0\n")
+    assert done.returncode == 0, done.stderr
+    assert "Refused: operator 'cnot' breaks SHARE. State unchanged." in done.stdout
+    assert '"10": 1.0' in done.stdout

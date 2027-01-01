@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import copy
 import json
 import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List
 import importlib
+
+from src.axiom_engine.injection import AxiomViolation, Canon, run_governed
+from src.axiom_engine.roster import Roster
 
 
 OptionalState = Dict[str, Any]
@@ -22,6 +26,7 @@ class DispatchRecord:
     ts: float
     args: List[Any]
     kwargs: Dict[str, Any]
+    axioms: Dict[str, bool]
 
 
 class TrinityKernel:
@@ -42,6 +47,7 @@ class TrinityKernel:
 
         self.ledger_path = self.registry_dir / "ledger.log"
         self.canon_path = self.repo_root / "canon.log"
+        self.axioms = Canon(self.repo_root)
 
         self._operators_dir = self._resolve_package_dir(self.OPERATOR_PACKAGE)
 
@@ -80,7 +86,7 @@ class TrinityKernel:
 
     def write_registry(self, record: DispatchRecord) -> None:
         with self.ledger_path.open("a", encoding="utf-8") as f:
-            f.write(json.dumps(record.__dict__) + "\n")
+            f.write(json.dumps(record.__dict__, ensure_ascii=False, default=str) + "\n")
 
     def dispatch_operator(self, name: str, *args: Any, **kwargs: Any) -> Any:
         available = set(self.list_operators())
@@ -97,18 +103,33 @@ class TrinityKernel:
             raise KernelPanic(f"Function '{name}' missing in operator module")
 
         fn = getattr(module, name)
-        result = fn(*args, **kwargs)
+        record_args = copy.deepcopy(list(args))
 
-        self.write_registry(
-            DispatchRecord(
-                event="operator_dispatch",
-                operator=name,
-                ts=time.time(),
-                args=list(args),
-                kwargs=kwargs,
+        def record(verdicts: Dict[str, bool]) -> None:
+            # Written before a violation is raised, so refusals leave a receipt too.
+            self.write_registry(
+                DispatchRecord(
+                    event="operator_dispatch",
+                    operator=name,
+                    ts=time.time(),
+                    args=record_args,
+                    kwargs=kwargs,
+                    axioms=verdicts,
+                )
             )
-        )
-        return result
+
+        try:
+            return run_governed(name, fn, *args, canon=self.axioms, on_verdict=record, **kwargs)
+        except AxiomViolation as e:
+            raise KernelPanic(f"Axiom violation: {e}") from e
+
+    def status(self) -> Dict[str, Any]:
+        return {
+            "operators": self.list_operators(),
+            "axioms": [a["id"] for a in self.axioms.active()],
+            "canon_problems": self.axioms.verify(),
+            "roster_problems": Roster().verify(),
+        }
 
     def boot(self) -> Dict[str, Any]:
         ops = self.list_operators()

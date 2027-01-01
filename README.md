@@ -142,9 +142,15 @@ First-class documentation subsystem. Covers operators, definitions, properties, 
 ## Repository Structure
 
 ```
-axioms/             Core axiomatic definitions
+AXIOMS.md           Active axioms (generated; the page to read)
+axiom               Axiom injection engine (./axiom --help)
+OPERATORS.md        Operator roster (generated)
+operator            Operator sandbox and roster tool (./operator --help)
+sandbox/operators/  Operator drafts
+axioms/             Axiom canon and receipts
 dashboard/          Dashboard interface layer
 docs/operators/     Operator catalog and reference
+lucentghost/        LucentGhost runtime and modules (formerly its own repository)
 formal/             Formal logic and proof artifacts
 src/                Primary source modules
 tests/validation/   Validation test suite

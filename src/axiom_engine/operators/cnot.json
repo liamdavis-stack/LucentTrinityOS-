@@ -1,0 +1,28 @@
+{
+  "id": "LTO.Cnot.v1",
+  "name": "cnot",
+  "version": "1.0.0",
+  "symbol": "CNOT",
+  "layer": "axiom_engine",
+  "category": "quantum_gate",
+  "status": "canonical",
+  "kind": "operator",
+  "dispatch_name": "cnot",
+  "entrypoint": "src.axiom_engine.operators.cnot:cnot",
+  "forms": [
+    "state"
+  ],
+  "contract": "Controlled-NOT on two qubits of a state vector: flips the target when the control is |1>. Parameters: control (0) and target (1).",
+  "symbolic": "",
+  "examples": [
+    [
+      0.6,
+      0,
+      [
+        0,
+        0.8
+      ],
+      0
+    ]
+  ]
+}

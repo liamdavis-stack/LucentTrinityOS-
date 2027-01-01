@@ -1,0 +1,24 @@
+{
+  "id": "LTO.OmegaDelta.v1",
+  "name": "omega_delta",
+  "version": "1.0.0",
+  "symbol": "ΩΔ",
+  "layer": "axiom_engine",
+  "category": "quantum_operator",
+  "status": "canonical",
+  "kind": "operator",
+  "dispatch_name": "omega_delta",
+  "entrypoint": "src.axiom_engine.operators.omega_delta:omega_delta",
+  "forms": [
+    "matrix",
+    "state"
+  ],
+  "contract": "Pauli-Z. Without a state it returns the 2x2 matrix diag(1, -1). Given a counts state it only adds the tag op = ΩΔ; the counts do not change.",
+  "symbolic": "Sealing: closure, marking or covenantal boundary applied to a state transition.",
+  "examples": [
+    {
+      "000": 256,
+      "111": 256
+    }
+  ]
+}

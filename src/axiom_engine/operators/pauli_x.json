@@ -1,0 +1,28 @@
+{
+  "id": "LTO.PauliX.v1",
+  "name": "pauli_x",
+  "version": "1.0.0",
+  "symbol": "X",
+  "layer": "axiom_engine",
+  "category": "quantum_gate",
+  "status": "canonical",
+  "kind": "operator",
+  "dispatch_name": "pauli_x",
+  "entrypoint": "src.axiom_engine.operators.pauli_x:pauli_x",
+  "forms": [
+    "state"
+  ],
+  "contract": "Pauli-X on one qubit of a state vector: swaps |0> and |1>. Parameter: target (0 by default).",
+  "symbolic": "",
+  "examples": [
+    [
+      0.6,
+      [
+        0,
+        0.8
+      ],
+      0,
+      0
+    ]
+  ]
+}
