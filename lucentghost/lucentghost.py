@@ -31,6 +31,8 @@ def box(title):
 def init_db():
     RECEIPTS.mkdir(exist_ok=True)
     conn = sqlite3.connect(DB)
+    first_start = not conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'maps'").fetchone()
     conn.execute("""
     CREATE TABLE IF NOT EXISTS maps (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -60,11 +62,12 @@ def init_db():
         payload_json TEXT
     )
     """)
-    conn.execute("DELETE FROM maps")
-    conn.executemany(
-        "INSERT INTO maps (wad_name,map_code,map_name,est_min,difficulty,secrets,blind_friendly) VALUES (?,?,?,?,?,?,?)",
-        SEED_ROWS
-    )
+    # Load the built-in list once. After that the table belongs to the user.
+    if first_start:
+        conn.executemany(
+            "INSERT INTO maps (wad_name,map_code,map_name,est_min,difficulty,secrets,blind_friendly) VALUES (?,?,?,?,?,?,?)",
+            SEED_ROWS
+        )
     conn.commit()
     conn.close()
 def fetch_maps(where="", params=()):

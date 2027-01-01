@@ -60,5 +60,5 @@ __pycache__/
 *.BOOT_OK
 *.broken
 
-# LucentGhost runtime database (rebuilt on start)
+# LucentGhost runtime database (personal: maps, runs, receipts)
 lucentghost/lucentghost.db
