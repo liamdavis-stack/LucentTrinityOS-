@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from core.envelope import make_envelope
+from core.render import render
+from core.verdicts import Verdict
+
+MODULE="lucentc"
+VERSION="0.1"
+
+out_mode="lucent"
+compact=False
+trace_on=True
+
+def pr(env):
+    global out_mode, compact
+    if out_mode=="all":
+        print(render(env,"lucent",compact=compact))
+        print(render(env,"json",compact=compact))
+        print(render(env,"py",compact=compact))
+    else:
+        print(render(env,out_mode,compact=compact))
+
+def tr(x):
+    global trace_on
+    return [x] if trace_on else []
+
+print("Lucent-C v0.1 — TempleOS tribute runtime")
+print("type :help for commands")
+
+while True:
+
+    try:
+        line=input("LUCENT-C> ").strip()
+    except:
+        break
+
+    if not line:
+        continue
+
+    if line==":help":
+        env=make_envelope(MODULE,VERSION,
+            Verdict.from_string("yes","help").to_dict(),
+            {"help":[":help",":exit",":out MODE","7vel verdict reason"]},
+            tr("help"))
+        pr(env)
+        continue
+
+    if line==":exit":
+        break
+
+    if line.startswith(":out"):
+        p=line.split()
+        if len(p)==2:
+            out_mode=p[1]
+        env=make_envelope(MODULE,VERSION,
+            Verdict.from_string("yes","out change").to_dict(),
+            {"mode":out_mode},
+            tr("out"))
+        pr(env)
+        continue
+
+    if line.startswith("7vel"):
+        p=line.split()
+        if len(p)<2:
+            continue
+
+        verdict=p[1]
+        reason=" ".join(p[2:])
+
+        try:
+            v=Verdict.from_string(verdict,reason,"evidence")
+
+            env=make_envelope(
+                "7vel",
+                "0.2",
+                v.to_dict(),
+                {"input":{"verdict":verdict,"reason":reason}},
+                tr("lucentc->7vel")
+            )
+
+            pr(env)
+
+        except Exception as e:
+
+            env=make_envelope(
+                "7vel",
+                "0.2",
+                Verdict.from_string("no",str(e)).to_dict(),
+                {"error":str(e)},
+                tr("error")
+            )
+
+            pr(env)
+
+        continue
+
+    env=make_envelope(
+        MODULE,
+        VERSION,
+        Verdict.from_string("maybe","unknown input").to_dict(),
+        {"input":line},
+        tr("unknown")
+    )
+
+    pr(env)
+

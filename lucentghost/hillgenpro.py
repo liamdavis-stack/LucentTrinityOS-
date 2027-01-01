@@ -3,6 +3,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
+from governance import Session
 from lucent_operators import (
     canonical_basis,
     gram_matrix,
@@ -110,7 +111,7 @@ def save_receipt(payload):
     out = Path(__file__).resolve().parent / "receipts" / f"hillgenpro_{ts}.json"
     out.parent.mkdir(exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
-        json.dump(payload, f, indent=2)
+        json.dump({**payload, "governance": Session().stamp()}, f, indent=2)
     print("saved receipt:", out)
     print()
 

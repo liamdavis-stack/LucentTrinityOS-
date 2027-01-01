@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 import sys
 import argparse
+from pathlib import Path
 
-from core.verdicts import V7, Verdict
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from core.verdicts import LABEL_TO_VALUE, Verdict
 from core.envelope import make_envelope
 from core.cli import read_stdin_if_needed
 from core.render import render
@@ -39,21 +42,11 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    vmap = {
-        "yes": V7.YES,
-        "no": V7.NO,
-        "maybe": V7.MAYBE,
-        "likely": V7.LIKELY,
-        "not_likely": V7.NOT_LIKELY,
-        "unable": V7.UNABLE_TO_DETERMINE,
-        "empty": V7.EMPTY_SET,
-    }
-
     key = args.verdict.lower()
     reason = read_stdin_if_needed(args.reason) if args.reason == "-" else args.reason
 
-    if key not in vmap:
-        ver = Verdict(V7.NO, "Invalid verdict type", "evidence")
+    if key not in LABEL_TO_VALUE:
+        ver = Verdict(LABEL_TO_VALUE["no"], "Invalid verdict type", "evidence")
         env = make_envelope(
             module=MODULE,
             version=VERSION,
@@ -64,7 +57,7 @@ def main() -> int:
         _print_env(env, args.out, args.compact)
         return 1
 
-    ver = Verdict(vmap[key], reason, args.basis)
+    ver = Verdict(LABEL_TO_VALUE[key], reason, args.basis)
     env = make_envelope(
         module=MODULE,
         version=VERSION,

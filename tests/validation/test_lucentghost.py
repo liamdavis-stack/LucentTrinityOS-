@@ -20,12 +20,30 @@ def root(tmp_path):
     return tmp_path / "repo"
 
 
-def test_menu_opens_modules_and_names_missing_files(root):
-    done = _run(root, "lucentghost_v0_2.py", "7\n1\n7\nq\n4\n0\n")
+def test_menu_opens_temple_and_hillgen(root):
+    done = _run(root, "lucentghost_v0_2.py", "7\n1\n7\nq\n4\n3\n\nq\n0\n")
     assert done.returncode == 0, done.stderr
     assert "TEMPLEBUILDERPLUS OUTPUT" in done.stdout
-    if not (root / "lucentghost" / "lucent_operators.py").exists():
-        assert "'lucent_operators' is not in this repository" in done.stdout
+    assert "HILLGENPRO" in done.stdout and "Accepted" in done.stdout
+
+
+def test_menu_names_a_missing_file(root):
+    (root / "lucentghost" / "lucent_operators.py").unlink()
+    done = _run(root, "lucentghost_v0_2.py", "4\n0\n")
+    assert done.returncode == 0, done.stderr
+    assert "'lucent_operators' is not in this repository" in done.stdout
+
+
+def test_hillgen_receipt(root):
+    folder = root / "lucentghost" / "receipts"
+    before = set(folder.iterdir())
+    done = _run(root, "hillgenpro.py", "4\n2\ns\nq\n")
+    assert done.returncode == 0, done.stderr
+    (saved,) = set(folder.iterdir()) - before
+    receipt = json.loads(saved.read_text())
+    assert receipt["circuit"]["accepted"] and receipt["orthogonality"]["orthonormal"]
+    assert [b["vectors_in_block"] for b in receipt["direct_sum_blocks"]] == [2, 2]
+    assert receipt["governance"]["axioms_in_force"] == [a["id"] for a in Canon(root).active()]
 
 
 def test_temple_receipt_records_the_axioms_in_force(root):
@@ -61,3 +79,43 @@ def test_a_new_axiom_governs_glassbit(root):
     assert done.returncode == 0, done.stderr
     assert "Refused: operator 'cnot' breaks SHARE. State unchanged." in done.stdout
     assert '"10": 1.0' in done.stdout
+
+
+@pytest.mark.parametrize("label, value", [
+    ("yes", 1), ("no", 2), ("maybe", 3), ("not_likely", 4), ("likely", 5), ("unable", 6), ("empty", 7)])
+def test_7vel_verdicts_match_the_readme_numbering(label, value):
+    done = subprocess.run([sys.executable, "-B", str(REPO_ROOT / "lucentghost/bin/7vel"), label, "why"],
+                          capture_output=True, text=True, timeout=30)
+    assert done.returncode == 0, done.stderr
+    verdict = json.loads(done.stdout)["verdict"]
+    assert verdict == {"value": value, "label": label.upper(), "reason": "why", "basis": "evidence"}
+
+
+def test_7vel_formats_stdin_and_invalid_verdicts():
+    def run(*args, text=""):
+        return subprocess.run([sys.executable, "-B", str(REPO_ROOT / "lucentghost/bin/7vel"), *args],
+                              input=text, capture_output=True, text=True, timeout=30)
+    assert "verdict: LIKELY (5) basis=inference" in run("likely", "--basis", "inference", "--out", "lucent").stdout
+    assert json.loads(run("yes", "-", "--compact", text="piped\n").stdout)["verdict"]["reason"] == "piped"
+    bad = run("perhaps")
+    assert bad.returncode == 1 and json.loads(bad.stdout)["payload"]["error"] == "invalid_verdict"
+
+
+def test_v0_2_menu_has_no_placeholders(root):
+    done = _run(root, "lucentghost_v0_2.py", "1\n2\n3\n5\n6\n1\nhello\nexit\n0\n")
+    assert done.returncode == 0, done.stderr
+    for text in ("777 CHALLENGE", "21 secrets", "WAD LIST", "ANATHEMA", "hath been received: hello"):
+        assert text in done.stdout
+    assert "placeholder" not in done.stdout
+
+
+def test_v0_1_menu_runs_from_any_folder(root):
+    done = _run(root, "lucentghost.py", "1\n\n4\n\n7\n1\n7\nq\n0\n")
+    assert done.returncode == 0, done.stderr
+    assert "Receipt written:" in done.stdout and "TEMPLEBUILDERPLUS OUTPUT" in done.stdout
+
+
+def test_lucentc_runs_7vel(root):
+    done = _run(root, "bin/lucentc", "7vel likely strong evidence\n:exit\n")
+    assert done.returncode == 0, done.stderr
+    assert "verdict: LIKELY (5)" in done.stdout and "reason : strong evidence" in done.stdout
