@@ -120,7 +120,7 @@ def why(args, _dials):
     print(f"arithmetic: {'FAIL' if audit(ledger) else 'PASS'}   replay: {'PASS' if replay(ledger) else 'FAIL'}")
     e = explain(ledger)
     print(f"dark's peak: {e['peak_ground_percent']}% of kingdoms at tick {e['peak_tick']}")
-    print(f"per contested kingdom per tick, dark's push vs light's answer: "
+    print(f"per contested kingdom per tick, dark's push vs what removed it (light plus turbulence): "
           f"{e['at_peak'][0]} vs {e['at_peak'][1]} at the peak, {e['at_end'][0]} vs {e['at_end'][1]} at the end")
     print(f"VIII returned: {e['eight_returned'] or 'never'}")
     if e["finished"]:
@@ -130,7 +130,7 @@ def why(args, _dials):
     origin = tuple(ledger.receipts[0]["data"]["origin"])
     for cell, v in list(e["still_dark"].items())[:10]:
         name = "the source" if cell == origin else "kingdom"
-        print(f"  {name} {cell}: push {v['push']} vs answer {v['answer']}, holds {v['dark']} of 1000")
+        print(f"  {name} {cell}: push {v['push']} vs {v['answer']} removed, holds {v['dark']} of 1000")
 
 
 def govern(_args, _dials):
