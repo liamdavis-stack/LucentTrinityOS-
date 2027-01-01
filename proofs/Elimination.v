@@ -36,6 +36,20 @@ Section Kingdom.
     replace (T + (n - T)) with n in * by lia. lia.
   Qed.
 
+  (* Stronger: once light can refill a whole kingdom in one tick, no hit of any
+     size survives the tick. No bound on dark is needed. *)
+  Theorem full_answer_wins : forall T,
+    (forall n, T <= n -> M <= answer n) ->
+    forall n, T <= n -> dark (S n) = 0.
+  Proof. intros T H n Hn. simpl. pose proof (H n Hn). lia. Qed.
+
+  (* The siege: if light is limited and the source always out-pushes it, that
+     kingdom is never cleared. *)
+  Theorem siege_never_ends :
+    (forall n, answer n < hit n /\ answer n < M) ->
+    forall n, 1 <= dark (S n).
+  Proof. intros H n. simpl. pose proof (H n). lia. Qed.
+
   (* Memory is enough: light learns at least one unit per tick, hits stay below P. *)
   Theorem memory_guarantees_elimination : forall P,
     (forall n, hit n <= P) ->
@@ -59,4 +73,6 @@ Proof.
 Qed.
 
 Print Assumptions memory_guarantees_elimination.
+Print Assumptions full_answer_wins.
+Print Assumptions siege_never_ends.
 Print Assumptions fixed_answer_can_lose.

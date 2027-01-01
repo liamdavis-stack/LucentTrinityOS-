@@ -2,9 +2,10 @@ import argparse
 import random
 import sys
 from dataclasses import fields, replace
+from multiprocessing import Pool
 
 from .governor import Governor, Refused
-from .kingdoms import Dials, World, audit, replay
+from .kingdoms import Dials, World, audit, explain, replay
 from .ledger import Ledger
 
 
@@ -72,6 +73,62 @@ def check(args, _dials):
     return bool(problems)
 
 
+LEARNING = (
+    ("nothing", {}),
+    ("to push harder", {"dark_memory": 50}),
+    ("to push harder, 8x faster", {"dark_memory": 400}),
+    ("where to strike", {"dark_aim": 100}),
+    ("to coordinate (outside canon)", {"dark_unity": 100}),
+    ("all three", {"dark_memory": 50, "dark_aim": 100, "dark_unity": 100}),
+)
+SETTINGS = (
+    ("Light unlimited", {}),
+    ("Light limited to 500", {"light_limit": 500}),
+    ("Light limited to 500, VIII returns at 10%", {"light_limit": 500, "return_percent": 10}),
+)
+
+
+def _duel_run(job):
+    seed, ticks, change = job
+    world = World(Dials(seed=seed, **change)).run(ticks)
+    assert not audit(world.ledger)
+    return world.finished, world.returned is not None, max(h["ground"] for h in world.history)
+
+
+def duel(args, _dials):
+    """Let dark learn, and print the results as Markdown tables."""
+    with Pool() as pool:
+        for title, setting in SETTINGS:
+            print(f"### {title}\n\n| Dark learns | Light won | VIII returned | Won, VIII back | "
+                  "Won, VIII not back | Mean peak dark ground |\n|---|---|---|---|---|---|")
+            for label, learning in LEARNING:
+                rows = pool.map(_duel_run, [(s, args.ticks, {**setting, **learning}) for s in range(args.runs)])
+                back, away = [r for r in rows if r[1]], [r for r in rows if not r[1]]
+                wins = [sum(r[0] is not None for r in group) for group in (rows, back, away)]
+                print(f"| {label} | {wins[0]}/{len(rows)} | {len(back)} | {wins[1]}/{len(back)} | "
+                      f"{wins[2]}/{len(away)} | {sum(r[2] for r in rows) / len(rows):.0f}% |", flush=True)
+            print()
+
+
+def why(args, _dials):
+    """Explain a saved run from its receipts."""
+    ledger = Ledger.load(args.file)
+    print(f"arithmetic: {'FAIL' if audit(ledger) else 'PASS'}   replay: {'PASS' if replay(ledger) else 'FAIL'}")
+    e = explain(ledger)
+    print(f"dark's peak: {e['peak_ground_percent']}% of kingdoms at tick {e['peak_tick']}")
+    print(f"per contested kingdom per tick, dark's push vs light's answer: "
+          f"{e['at_peak'][0]} vs {e['at_peak'][1]} at the peak, {e['at_end'][0]} vs {e['at_end'][1]} at the end")
+    print(f"VIII returned: {e['eight_returned'] or 'never'}")
+    if e["finished"]:
+        print(f"light finished at tick {e['finished']}")
+        return
+    print(f"not finished after {e['ticks']} ticks. Kingdoms still dark:")
+    origin = tuple(ledger.receipts[0]["data"]["origin"])
+    for cell, v in list(e["still_dark"].items())[:10]:
+        name = "the source" if cell == origin else "kingdom"
+        print(f"  {name} {cell}: push {v['push']} vs answer {v['answer']}, holds {v['dark']} of 1000")
+
+
 def govern(_args, _dials):
     gov = Governor(approvers=["liam"])
     gov.grant("liam", "estimator", "read", "maps", needs_approval=False)
@@ -113,6 +170,13 @@ def main():
     p = sub.add_parser("audit", help="check a saved receipt file")
     p.add_argument("file")
     p.set_defaults(fn=check)
+    p = sub.add_parser("explain", help="say why a saved run ended as it did")
+    p.add_argument("file")
+    p.set_defaults(fn=why)
+    p = sub.add_parser("duel", help="let dark learn and compare")
+    p.add_argument("--runs", type=int, default=20)
+    p.add_argument("--ticks", type=int, default=1500)
+    p.set_defaults(fn=duel)
     sub.add_parser("govern", help="agent governance demo").set_defaults(fn=govern)
     args = parser.parse_args()
     try:

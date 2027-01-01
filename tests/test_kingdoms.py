@@ -5,7 +5,7 @@ import pytest
 
 from lucent2.__main__ import random_dials
 from lucent2.canon import COUNCIL, CanonError
-from lucent2.kingdoms import MAX_DARK, Dials, World, audit, replay
+from lucent2.kingdoms import MAX_DARK, Dials, World, audit, explain, replay
 from lucent2.ledger import Ledger
 
 
@@ -89,3 +89,21 @@ def test_replay_catches_a_history_that_adds_up_but_never_happened():
         fake.write(r["event"], **data)
     assert audit(fake) == [] and not replay(fake)
     assert replay(real)
+
+
+def test_unlimited_light_wins_however_fast_dark_learns():
+    dials = Dials(width=4, height=4, dark_memory=5000, dark_aim=100, dark_unity=100)
+    world = World(dials).run()
+    assert world.finished is not None and world.finished <= dials.tick_bound
+
+
+def test_limited_light_is_held_at_the_source_until_eight_returns():
+    learning = {"light_limit": 500, "dark_memory": 50, "dark_aim": 100}
+    held = World(Dials(**learning)).run(800)
+    why = explain(held.ledger)
+    assert held.finished is None and held.returned is None
+    assert list(why["still_dark"]) == [held.origin]
+    push, answer = why["at_end"]
+    assert push > answer == 500
+    assert audit(held.ledger) == [] and replay(held.ledger)
+    assert World(Dials(**learning, return_percent=10)).run(800).finished is not None

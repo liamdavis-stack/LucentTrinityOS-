@@ -30,7 +30,8 @@ If this code and the I-IX canon disagree, the canon wins and the code is wrong.
 2. **VIII starts on.** The later idea that VIII is forged from a besieged kingdom conflicts with
    the canon, so the canon wins. The seat kingdom draws dark's fire instead.
 3. **VIII returns at 50% dark ground.** The threshold was left open. Below it, VIII stays off
-   but preserved.
+   but preserved. This choice decides the outcome when light is limited: see
+   `DARK_MEMORY_AUDIT.md`.
 4. **II, III and IV share one job:** sending help with I. The canon does not separate their roles.
 5. **The council for IX** is I-IV and VII, and all five must approve.
 6. **Obstruction** is cleared from the edge inward. Clearing it first is not a separate priority.

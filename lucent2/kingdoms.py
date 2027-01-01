@@ -34,35 +34,40 @@ class Dials:
     return_percent: int = 50   # dark ground at which VIII returns
     settle: int = 3            # clear ticks required before the final verdict
     population: int = 100
+    # Experiment: dark learns too. All off in canon.
+    dark_memory: int = 0       # strength gained per 100 ticks, per push
+    dark_aim: int = 0          # percent of pushes sent where pushing has worked best
+    dark_unity: int = 0        # percent of pushes that land in phase (coordination)
+    light_limit: int = 0       # most light can restore per kingdom per tick (0 = no limit)
+    dark_limit: int = 0        # the same limit for dark
 
     def __post_init__(self):
         low = min(self.width, self.height, self.spread, self.eight_reserve, self.settle, self.population)
         if low < 1 or min(self.restoration, self.memory_gain, self.help_strength) < 0:
             raise ValueError("dial out of range")
-        if not 0 <= self.leap_percent <= 100 or not 0 <= self.return_percent <= 100:
+        if min(self.dark_memory, self.light_limit, self.dark_limit) < 0:
+            raise ValueError("dial out of range")
+        if any(not 0 <= p <= 100 for p in (self.leap_percent, self.return_percent,
+                                           self.dark_aim, self.dark_unity)):
             raise ValueError("percent dials must be 0-100")
 
     @property
     def in_canon(self):
-        """Light must have memory. Without it the guarantee does not apply."""
-        return self.memory_gain >= 1
-
-    @property
-    def max_pressure(self):
-        """The most dark can add to one kingdom in one tick.
-
-        Every dark kingdom sends one push, and at worst all land in phase on one
-        target, together with the source's own emission.
-        """
-        return self.spread * (self.width * self.height + 1)
+        """Light has memory; dark neither learns nor coordinates."""
+        return self.memory_gain >= 1 and not (self.dark_memory or self.dark_aim or self.dark_unity
+                                             or self.light_limit or self.dark_limit)
 
     @property
     def tick_bound(self):
-        """By this tick every in-canon run has ended. Proved in proofs/Elimination.v."""
-        if not self.in_canon:
+        """By this tick light has certainly won. None means no guarantee.
+
+        Light's answer grows by at least memory_gain per tick. Once it can refill
+        a whole kingdom in one tick, no push of any size survives the tick.
+        Proved as full_answer_wins in proofs/Elimination.v.
+        """
+        if not self.memory_gain or self.light_limit:
             return None
-        outgrown = math.ceil((self.max_pressure + 1) / self.memory_gain)
-        return max(outgrown + VOLUME, self.eight_reserve) + self.settle + 2
+        return max(math.ceil(MAX_DARK / self.memory_gain), self.eight_reserve) + self.settle + 2
 
 
 @dataclass
@@ -95,6 +100,7 @@ class World:
         self.reserve = dials.eight_reserve
         self.watershed = self.returned = self.finished = None
         self.history = []
+        self.worked = {}  # dark's memory of what each target yielded
         self.cells = [(x, y) for y in range(dials.height) for x in range(dials.width)]
         self.roads = {
             (x, y): [c for c in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))
@@ -168,9 +174,10 @@ class World:
         """V and VI push. Returns the true corrosion of each kingdom."""
         rng, d, pushes, leaps = self.rng, self.d, {}, 0
         # The source: V emits at its origin until V itself is eliminated.
-        pushes[self.origin] = [Vector("V", self.origin, self.origin, d.spread)]
+        spread = d.spread + d.dark_memory * self.tick_no // 100
+        pushes[self.origin] = [Vector("V", self.origin, self.origin, spread)]
         for c in self.cells:
-            strength = d.spread * self.k[c].dark // VOLUME
+            strength = spread * self.k[c].dark // VOLUME
             if not strength:
                 continue
             if rng.randrange(100) < d.leap_percent:
@@ -180,15 +187,19 @@ class World:
                 options = [c] + self.roads[c]
                 # Dark attacks VIII from the beginning, so it favours the seat.
                 near = min(options, key=lambda o: abs(o[0] - self.seat[0]) + abs(o[1] - self.seat[1]))
-                target = rng.choice(options + [near])
-            pushes.setdefault(target, []).append(Vector("VI", c, target, strength, rng.choice((1, -1))))
+                if d.dark_aim and rng.randrange(100) < d.dark_aim:
+                    target = max(options, key=lambda o: self.worked.get(o, 0))
+                else:
+                    target = rng.choice(options + [near])
+            phase = 1 if d.dark_unity and rng.randrange(100) < d.dark_unity else rng.choice((1, -1))
+            pushes.setdefault(target, []).append(Vector("VI", c, target, strength, phase))
         corrosion, claimed = {}, 0
         for c, vectors in pushes.items():
             claimed += sum(v.magnitude for v in vectors)
             net = combine(vectors) * self.k[c].matter[2] // 100
             if self.on["VIII"]:
                 net -= net // 2
-            corrosion[c] = net
+            corrosion[c] = min(net, d.dark_limit) if d.dark_limit else net
         if self.on["VIII"] and self.returned is None:
             self.reserve -= max(1, sum(corrosion.values()))
         # Light remembers: one lesson per tick of dark action, plus one per leap.
@@ -209,12 +220,14 @@ class World:
                 if c in reached or any(n in reached for n in self.roads[c]):
                     vectors += [Vector(op, self.seat, c, d.help_strength) for op in ("I", "II", "III", "IV")]
                 vectors += [Vector("IV", n, c, d.help_strength) for n in self.roads[c] if not self.k[n].is_dark]
-            answers[c] = combine(vectors)
+            answers[c] = min(combine(vectors), d.light_limit) if d.light_limit else combine(vectors)
         changes = []
         for c in self.cells:
             k, hit = self.k[c], corrosion.get(c, 0)
             k.dark = max(0, min(MAX_DARK, before[c] + hit) - answers[c])
             k.calm = k.calm + 1 if k.dark == 0 else 0
+            if d.dark_aim and hit:  # recent results count most
+                self.worked[c] = (self.worked.get(c, 0) + k.dark - before[c]) / 2
             if hit or before[c]:
                 changes.append([list(c), before[c], hit, answers[c], k.dark])
         self.ledger.write("light", tick=self.tick_no, changes=changes)
@@ -313,3 +326,39 @@ def replay(ledger):
     for _ in range(ticks):
         world.tick()
     return world.ledger.receipts == ledger.receipts
+
+
+def explain(ledger, window=50):
+    """Say why a run ended as it did, using only its receipts."""
+    lights = [r["data"] for r in ledger.receipts if r["event"] == "light"]
+    events = {r["event"]: r["data"].get("tick") for r in ledger.receipts}
+    size = ledger.receipts[0]["data"]["dials"]
+    cells = size["width"] * size["height"]
+    held = [sum(c[4] * 2 > VOLUME for c in t["changes"]) for t in lights]
+    peak = max(range(len(held)), key=held.__getitem__)
+
+    def pace(ticks):
+        """Average true push and answer, per contested kingdom per tick."""
+        rows = [c for t in ticks for c in t["changes"] if c[1] or c[2]]
+        n = max(1, len(rows))
+        return round(sum(c[2] for c in rows) / n), round(sum(c[3] for c in rows) / n)
+
+    last = lights[-window:]
+    remaining = {}
+    for t in last:
+        for c in t["changes"]:
+            if c[4]:
+                remaining.setdefault(tuple(c[0]), []).append(c)
+    return {
+        "finished": events.get("finality"),
+        "ticks": len(lights),
+        "peak_ground_percent": round(100 * held[peak] / cells),
+        "peak_tick": lights[peak]["tick"],
+        "at_peak": pace(lights[max(0, peak - 5):peak + 5]),
+        "at_end": pace(last),
+        "eight_returned": events.get("eight_returns"),
+        "still_dark": {
+            k: {"ticks_dark": len(v), "push": round(sum(c[2] for c in v) / len(v)),
+                "answer": round(sum(c[3] for c in v) / len(v)), "dark": v[-1][4]}
+            for k, v in sorted(remaining.items(), key=lambda i: -len(i[1]))},
+    }
