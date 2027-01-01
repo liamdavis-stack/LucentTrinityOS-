@@ -16,6 +16,7 @@ python3 -m lucent2 run --save run.jsonl   # run, audit and save receipts
 python3 -m lucent2 audit run.jsonl        # check and replay saved receipts
 python3 -m lucent2 explain run.jsonl      # say why a run ended as it did
 python3 -m lucent2 duel                   # compare canon dark with a mirror of light
+python3 -m lucent2 council                # help by need against even help
 python3 -m lucent2 falsify --runs 200     # try to break the model
 ```
 
@@ -30,7 +31,7 @@ In canon, yes. Two different things cause it:
 
 `proofs/Elimination.v` proves that a bound dark is swept away, and that unlimited light wins
 against any push. The model can still fail if light is nearly powerless and VIII returns too
-late; a test checks that it does. See `docs/DARK_MEMORY_AUDIT.md`.
+late; a test checks that it does. See `docs/ASYMMETRY_AUDIT.md`.
 
 The proof covers the update rule for one kingdom. That the Python follows the rule is tested,
 not proved. This is a result about the model, not evidence about the world.

@@ -5,7 +5,7 @@ import pytest
 
 from lucent2.__main__ import random_dials
 from lucent2.canon import COUNCIL, CanonError
-from lucent2.kingdoms import MAX_DARK, Dials, World, audit, explain, replay
+from lucent2.kingdoms import MAX_DARK, VOLUME, Dials, World, audit, explain, replay
 from lucent2.ledger import Ledger
 
 
@@ -151,11 +151,34 @@ def test_blinders_cost_dark_the_war():
     assert blinded * 3 < strategic
 
 
-def test_council_tends_its_own_first():
-    world = World(Dials(council_reach=1, blinders=0))
-    near, far = world.roads[world.seat][:2]
-    world.k[near].dark, world.k[far].dark = 900, 60
-    reached = world.reached_from_seat()
-    assert world._council(reached) == {far}
-    world.d = Dials(council_reach=1, light_expands=1)
-    assert world._council(reached) == {near}
+def _crisis_world(**dials):
+    world = World(Dials(council_reach=1, **dials))
+    threat, falling, minor = world.roads[world.seat][:3]
+    world.k[threat].dark = 900
+    outlook = {c: 0 for c in world.cells}
+    outlook.update({threat: 900, falling: VOLUME // 2 + 20, minor: 30})
+    return world, outlook, threat, falling, minor
+
+
+def test_crisis_comes_before_everything():
+    world, outlook, threat, falling, minor = _crisis_world()
+    sent = world._council(world.reached_from_seat(), outlook)
+    assert sent[falling] >= 20 and outlook[falling] - sent[falling] <= VOLUME // 2
+    # The crisis takes only what it needs; the rest goes down the chain of duties.
+    assert sum(sent.values()) == 4 * world.d.help_strength
+
+
+def test_total_help_is_fixed():
+    for order in range(4):
+        for even in (0, 1):
+            world, outlook, *_ = _crisis_world(council_order=order, even_help=even)
+            sent = world._council(world.reached_from_seat(), outlook)
+            assert sum(sent.values()) <= 4 * world.d.help_strength
+
+
+def test_help_by_need_beats_even_help_with_the_same_total():
+    def lost(even):
+        return sum(h["ground"] for s in range(6)
+                   for h in World(Dials(seed=s, spread=900, council_reach=12, even_help=even)).run().history)
+
+    assert lost(0) == 0 < lost(1)

@@ -118,6 +118,19 @@ def duel(args, _dials):
             print()
 
 
+def council(args, _dials):
+    """Compare help sent by need with the same total split evenly. Prints Markdown."""
+    print("| Total help per tick | Peak dark, split evenly | Peak dark, sent by need |\n|---|---|---|")
+    with Pool() as pool:
+        for reach in (4, 6, 8, 10, 12):
+            peaks = []
+            for even in (1, 0):
+                change = {"spread": args.spread, "council_reach": reach, "even_help": even}
+                rows = pool.map(_duel_run, [(s, 600, change) for s in range(args.runs)])
+                peaks.append(f"{sum(r['peak'] for r in rows) / len(rows):.0f}%")
+            print(f"| {4 * Dials().help_strength * reach} | {peaks[0]} | {peaks[1]} |", flush=True)
+
+
 def why(args, _dials):
     """Explain a saved run from its receipts."""
     ledger = Ledger.load(args.file)
@@ -185,6 +198,10 @@ def main():
     p.add_argument("--runs", type=int, default=20)
     p.add_argument("--ticks", type=int, default=1500)
     p.set_defaults(fn=duel)
+    p = sub.add_parser("council", help="compare help by need with even help")
+    p.add_argument("--runs", type=int, default=60)
+    p.add_argument("--spread", type=int, default=900)
+    p.set_defaults(fn=council)
     sub.add_parser("govern", help="agent governance demo").set_defaults(fn=govern)
     args = parser.parse_args()
     try:
