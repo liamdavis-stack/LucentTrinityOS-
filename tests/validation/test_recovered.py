@@ -51,3 +51,11 @@ def test_early_platform_runs(folder):
         text=True, capture_output=True, timeout=30, encoding="utf-8")
     assert done.returncode == 0, done.stderr
     assert "144 operators loaded" in done.stdout and "4 conjectures generated" in done.stdout
+
+
+def test_early_proof_system_reports_its_failures(folder):
+    done = subprocess.run(
+        [sys.executable, "-W", "ignore", str(folder / "early_lucent" / "proof_system_v4.py")],
+        text=True, capture_output=True, timeout=30, encoding="utf-8")
+    assert done.returncode == 0, done.stderr
+    assert "[1] Functor: ✗" in done.stdout and "Generated 4 conjectures" in done.stdout

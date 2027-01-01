@@ -6,12 +6,34 @@ when they were filed.
 | File | What it is |
 |---|---|
 | `intelligence_platform.py` | v4.0: 12 houses, 144 operators, proof and conjecture engines |
-| `proof_system_v4_report.txt` | A v4.0 report, dated December 2024. Not output from the program above |
+| `proof_system_v4.py` | v4.0 proof system, the program the report below describes |
+| `proof_system_v4_report.txt` | A v4.0 report, dated December 2024. Neither program produces it |
 | `resurrection_engine.py` | `M15Manifold` and `ResurrectionEngine`. A complete, simpler version of the damaged `ltos_christos_quantum_kernel.py`. Needs NumPy |
 | `LucentApp.jsx` | React app for browsing the 144 operators. Needs React, lucide-react and Tailwind |
 | `iron_symmetry_prompt.md` | v3.1 oracle prompt |
 
-## What the program proves
+## The report does not match the program
+
+`proof_system_v4.py` has the same title and layout as the report, but running it
+gives different results:
+
+| | Report | Program |
+|---|---|---|
+| Functor | pass | fail |
+| Monad | pass | fail |
+| Cyclicity | pass, cycle 6 | fail, cycle 1 |
+| Conjectures | 8 | 4 |
+| Idempotent operators | 8 | 12 |
+| Cyclic generators | 12 | 11 |
+
+The program has no random parts that could explain this. The report was most
+likely written by an AI rather than printed by a run.
+
+Its functor and monad checks are real tests that can fail. Over all houses the
+functor check passes in 0 of 144 cases, and the monad check passes only for
+House XII. `intelligence_platform.py` replaced both with checks that always pass.
+
+## What `intelligence_platform.py` proves
 
 Checked by running it and by testing every combination of houses:
 
