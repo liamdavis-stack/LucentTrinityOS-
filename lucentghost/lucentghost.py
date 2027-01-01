@@ -2,7 +2,7 @@ from pathlib import Path
 import sqlite3, json, random
 from datetime import datetime
 
-ROOT = Path.home() / "lucentghost"
+ROOT = Path(__file__).resolve().parent
 DB = ROOT / "lucentghost.db"
 RECEIPTS = ROOT / "receipts"
 
@@ -29,6 +29,7 @@ def box(title):
     print("=" * 50)
 
 def init_db():
+    RECEIPTS.mkdir(exist_ok=True)
     conn = sqlite3.connect(DB)
     conn.execute("""
     CREATE TABLE IF NOT EXISTS maps (
@@ -227,7 +228,8 @@ def main():
         elif choice == "6":
             lucent_c()
         elif choice == "7":
-            templebuilderplus()
+            import templebuilderplus
+            templebuilderplus.main()
         elif choice == "0":
             break
         else:

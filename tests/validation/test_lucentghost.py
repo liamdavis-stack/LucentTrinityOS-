@@ -35,9 +35,11 @@ def test_menu_names_a_missing_file(root):
 
 
 def test_hillgen_receipt(root):
+    folder = root / "lucentghost" / "receipts"
+    before = set(folder.iterdir())
     done = _run(root, "hillgenpro.py", "4\n2\ns\nq\n")
     assert done.returncode == 0, done.stderr
-    (saved,) = (root / "lucentghost" / "receipts").iterdir()
+    (saved,) = set(folder.iterdir()) - before
     receipt = json.loads(saved.read_text())
     assert receipt["circuit"]["accepted"] and receipt["orthogonality"]["orthonormal"]
     assert [b["vectors_in_block"] for b in receipt["direct_sum_blocks"]] == [2, 2]
@@ -97,3 +99,23 @@ def test_7vel_formats_stdin_and_invalid_verdicts():
     assert json.loads(run("yes", "-", "--compact", text="piped\n").stdout)["verdict"]["reason"] == "piped"
     bad = run("perhaps")
     assert bad.returncode == 1 and json.loads(bad.stdout)["payload"]["error"] == "invalid_verdict"
+
+
+def test_v0_2_menu_has_no_placeholders(root):
+    done = _run(root, "lucentghost_v0_2.py", "1\n2\n3\n5\n6\n1\nhello\nexit\n0\n")
+    assert done.returncode == 0, done.stderr
+    for text in ("777 CHALLENGE", "21 secrets", "WAD LIST", "ANATHEMA", "hath been received: hello"):
+        assert text in done.stdout
+    assert "placeholder" not in done.stdout
+
+
+def test_v0_1_menu_runs_from_any_folder(root):
+    done = _run(root, "lucentghost.py", "1\n\n4\n\n7\n1\n7\nq\n0\n")
+    assert done.returncode == 0, done.stderr
+    assert "Receipt written:" in done.stdout and "TEMPLEBUILDERPLUS OUTPUT" in done.stdout
+
+
+def test_lucentc_runs_7vel(root):
+    done = _run(root, "bin/lucentc", "7vel likely strong evidence\n:exit\n")
+    assert done.returncode == 0, done.stderr
+    assert "verdict: LIKELY (5)" in done.stdout and "reason : strong evidence" in done.stdout

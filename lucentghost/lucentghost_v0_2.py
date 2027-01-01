@@ -1,3 +1,4 @@
+import lucentghost as v0_1
 from glassbit import run_glassbit
 
 
@@ -16,6 +17,7 @@ def banner():
     print("=" * 54)
 
 def main():
+    v0_1.init_db()
     while True:
         banner()
         print("[1] Map Randomizer: 777")
@@ -30,17 +32,17 @@ def main():
         choice = input("Select: ").strip()
 
         if choice == "1":
-            print("Map Randomizer: 777 placeholder")
+            v0_1.rand777()
         elif choice == "2":
-            print("Map Randomizer: 12-14-17-21 placeholder")
+            v0_1.pantheon()
         elif choice == "3":
-            print("List WADs placeholder")
+            v0_1.wad_list()
         elif choice == "4":
             open_module("hillgenpro")
         elif choice == "5":
-            print("Empyrean Winter: Anathema placeholder")
+            v0_1.anathema()
         elif choice == "6":
-            print("Lucent-C placeholder")
+            v0_1.lucent_c()
         elif choice == "7":
             open_module("templebuilderplus")
         elif choice == "8":

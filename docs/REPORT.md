@@ -56,7 +56,9 @@ operator could instead move only what is there.
 |---|---|---|
 | GlassBitToolKit | Works | Yes. Every gate is checked and listed in the receipt |
 | TempleBuilderPlus | Works | Recorded only. Saved receipts name the axioms in force |
-| Main menu | Works | Opens the modules. Options 1, 2, 3, 5 and 6 are still placeholders |
+| Main menu v0.2 | Works | Every option works. It uses the v0.1 functions for the map randomizers, WAD list, Anathema and Lucent-C |
+| Main menu v0.1 (`lucentghost.py`) | Works | No |
+| Lucent-C (`bin/lucentc`) | Works | No. It issues 7VEL verdicts |
 | HillGenPro | Works | Recorded only. Saved receipts name the axioms in force |
 | 7VEL | Works | No. It issues verdicts, and its output format is unchanged |
 
@@ -64,10 +66,8 @@ TempleBuilderPlus produces text and HillGenPro builds vector spaces. Neither is
 a state transition, so the two enforced axioms have nothing to test there. Their
 receipts say so with an empty `transitions` list.
 
-`lucent_operators.py` was rebuilt from the compiled Python 3.9 copy in iSH, whose
-SHA-256 is `e608d9b355f303ca16e3dca19c1e93a3b7e028859d8209ba5e1b2cb241c3d81c`.
-The rebuilt source compiles to the same code with the same line numbers and has
-the same size, 8,151 bytes. Spacing or comments could still differ.
+`lucent_operators.py`, `lucentghost.py`, `bin/lucentc` and the receipts are the
+original files from iSH. They had never been committed.
 
 `core/` holds the original files from iSH, unchanged. `bin/7vel` expected a `V7`
 object that `core/verdicts.py` does not have, so it could not start even with
@@ -79,7 +79,7 @@ promoted operator is available there at once.
 
 ## 4. Evidence
 
-- 73 tests pass. Without NumPy and Qiskit, as in iSH, 66 pass and the 2 files
+- 76 tests pass. Without NumPy and Qiskit, as in iSH, 69 pass and the 2 files
   that need Qiskit are skipped. That was checked on Python 3.9, 3.11 and 3.13.
 - With enforcement deliberately switched off, 4 tests fail, as they should.
 - 200 random circuits (2,400 gates) gave exactly the same states as the original
@@ -102,6 +102,10 @@ Not tested: iSH itself, and the Lean and Coq files.
    axiom. Claims that rest on them are not proven.
 4. **Two copies of the project.** The old LucentGhost repository is unchanged.
    Archive it, so that changes go to one place.
+5. **The map list resets.** `lucentghost.py` refills the `maps` table from its
+   built-in list at every start, so maps added to the database are lost. Saved
+   runs and receipts are kept.
+6. **Lucent-C stops on an unknown format.** For example, `:out bad`.
 
 ## 6. Suggested order
 
