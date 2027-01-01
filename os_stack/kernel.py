@@ -9,6 +9,7 @@ from typing import Any, Dict, List
 import importlib
 
 from src.axiom_engine.injection import AxiomViolation, Canon, run_governed
+from src.axiom_engine.roster import Roster
 
 
 OptionalState = Dict[str, Any]
@@ -127,6 +128,7 @@ class TrinityKernel:
             "operators": self.list_operators(),
             "axioms": [a["id"] for a in self.axioms.active()],
             "canon_problems": self.axioms.verify(),
+            "roster_problems": Roster().verify(),
         }
 
     def boot(self) -> Dict[str, Any]:

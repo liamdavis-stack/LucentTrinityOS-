@@ -1,8 +1,10 @@
 # LucentTrinityOS-
 
-The axioms in force are imported below. Treat them as this project's rules.
+The axioms in force and the operator roster are imported below. Treat the axioms
+as this project's rules.
 
 @AXIOMS.md
+@OPERATORS.md
 
 ## When Liam gives you a new axiom in chat
 
@@ -18,5 +20,18 @@ The axioms in force are imported below. Treat them as this project's rules.
 Use `./axiom amend` or `./axiom retire` for changes. Never edit `axioms/canon/`,
 `axioms/ledger.jsonl` or `AXIOMS.md` by hand.
 
-Full guide: `docs/axioms.md`. Tests: `python3 -m pytest`. Keep code free of
+## When Liam describes a new operator in chat
+
+1. `./operator new NAME --example STATE` starts a draft in `sandbox/operators/`.
+2. Write the behaviour in `NAME.py`. In `NAME.json` put the mathematical definition
+   in `contract` and any theological meaning only in `symbolic`. If it cannot be
+   defined without the symbolic part, it stays a draft (see `docs/operators/README.md`).
+3. Run `./operator try NAME`. Report the NOTE lines too: they say how often random
+   states would be refused.
+4. Run `./operator promote NAME` only when Liam wants it on the roster. Then run
+   `./operator verify` and commit.
+
+To change a roster operator, edit it, raise its version, and run `./operator adopt NAME`.
+
+Full guides: `docs/axioms.md`, `docs/operators/sandbox.md`. Tests: `python3 -m pytest`. Keep code free of
 dependencies, because it runs in iSH.

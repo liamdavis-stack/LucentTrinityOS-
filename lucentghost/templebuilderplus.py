@@ -5,6 +5,8 @@ from datetime import datetime
 from pathlib import Path
 from collections import Counter
 
+from governance import Session
+
 ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 FORWARD_WORDS = {
@@ -289,7 +291,7 @@ def save_record(record):
     out = Path(__file__).resolve().parent / "saves" / f"templebuilderplus_{ts}.json"
     out.parent.mkdir(exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
-        json.dump(record, f, indent=2)
+        json.dump({**record, "governance": Session().stamp()}, f, indent=2)
     print("saved:", out)
     print()
 

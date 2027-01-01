@@ -1,0 +1,23 @@
+{
+  "id": "LTO.Base.v1",
+  "name": "base",
+  "version": "1.0.0",
+  "symbol": "base",
+  "layer": "axiom_engine",
+  "category": "identity",
+  "status": "canonical",
+  "kind": "operator",
+  "dispatch_name": "base",
+  "entrypoint": "src.axiom_engine.operators.base:base",
+  "forms": [
+    "state"
+  ],
+  "contract": "Returns the state unchanged, with audit metadata.",
+  "symbolic": "",
+  "examples": [
+    {
+      "000": 256,
+      "111": 256
+    }
+  ]
+}

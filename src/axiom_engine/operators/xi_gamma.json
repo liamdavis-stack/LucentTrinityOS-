@@ -1,0 +1,23 @@
+{
+  "id": "LTO.XiGamma.v1",
+  "name": "xi_gamma",
+  "version": "1.0.0",
+  "symbol": "Ξᴳ",
+  "layer": "axiom_engine",
+  "category": "count_operator",
+  "status": "canonical",
+  "kind": "operator",
+  "dispatch_name": "xi_gamma",
+  "entrypoint": "src.axiom_engine.operators.xi_gamma:xi_gamma",
+  "forms": [
+    "state"
+  ],
+  "contract": "Lowers part 000 by 16 and raises part 111 by 16. Parts cannot go below zero, so a state with less than 16 in part 000 breaks CONSERVATION and is refused.",
+  "symbolic": "",
+  "examples": [
+    {
+      "000": 256,
+      "111": 256
+    }
+  ]
+}

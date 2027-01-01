@@ -1,12 +1,40 @@
 {
-    "id": "LTO.ThetaEntanglementExchange.v1",
-    "name": "ThetaEntanglementExchange",
-    "version": "1.0.0",
-    "symbol": "\u0398\u1d31",
-    "layer": "axiom_engine",
-    "category": "quantum_operator",
-    "status": "theoretical_unitary",
-    "kind": "operator",
-    "dispatch_name": "theta_entanglement_exchange",
-    "entrypoint": "src.axiom_engine.operators.theta_entanglement_exchange:theta_entanglement_exchange"
+  "id": "LTO.ThetaEntanglementExchange.v1",
+  "name": "theta_entanglement_exchange",
+  "version": "1.0.0",
+  "symbol": "Θᴱ",
+  "layer": "axiom_engine",
+  "category": "quantum_operator",
+  "status": "canonical",
+  "kind": "operator",
+  "dispatch_name": "theta_entanglement_exchange",
+  "entrypoint": "src.axiom_engine.operators.theta_entanglement_exchange:theta_entanglement_exchange",
+  "forms": [
+    "state"
+  ],
+  "contract": "Swaps subsystems B and C of a four-part state vector A, B, C, D, each of dimension d (2 by default).",
+  "symbolic": "",
+  "examples": [
+    [
+      0.5,
+      [
+        0,
+        0.5
+      ],
+      0,
+      0.5,
+      0.5,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  ]
 }

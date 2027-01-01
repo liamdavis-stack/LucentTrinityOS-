@@ -1,0 +1,28 @@
+{
+  "id": "LTO.PauliZ.v1",
+  "name": "pauli_z",
+  "version": "1.0.0",
+  "symbol": "Z",
+  "layer": "axiom_engine",
+  "category": "quantum_gate",
+  "status": "canonical",
+  "kind": "operator",
+  "dispatch_name": "pauli_z",
+  "entrypoint": "src.axiom_engine.operators.pauli_z:pauli_z",
+  "forms": [
+    "state"
+  ],
+  "contract": "Pauli-Z on one qubit of a state vector: negates the |1> amplitudes. This is the action of the ΩΔ matrix. Parameter: target (0 by default).",
+  "symbolic": "",
+  "examples": [
+    [
+      0.6,
+      0,
+      [
+        0,
+        0.8
+      ],
+      0
+    ]
+  ]
+}

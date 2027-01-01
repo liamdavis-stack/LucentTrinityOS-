@@ -1,7 +1,10 @@
 import json
 import math
 
+from governance import AxiomViolation, Session, roster_names
+
 MAX_QUBITS = 14
+GATES = {"H": "hadamard", "X": "pauli_x", "Z": "pauli_z"}
 
 def _normalize(state):
     norm = math.sqrt(sum(abs(a) ** 2 for a in state))
@@ -27,46 +30,7 @@ def _ghz_state(n_qubits):
     state[0] = 1 / math.sqrt(2)
     state[-1] = 1 / math.sqrt(2)
     return state
-def _apply_x(state, n, target):
-    new = [0j] * len(state)
-    shift = n - 1 - target
-    for i, amp in enumerate(state):
-        j = i ^ (1 << shift)
-        new[j] += amp
-    return new
 
-def _apply_z(state, n, target):
-    new = state[:]
-    shift = n - 1 - target
-    for i in range(len(new)):
-        if (i >> shift) & 1:
-            new[i] = -new[i]
-    return new
-
-def _apply_h(state, n, target):
-    new = [0j] * len(state)
-    shift = n - 1 - target
-    inv_sqrt2 = 1 / math.sqrt(2)
-    for i, amp in enumerate(state):
-        bit = (i >> shift) & 1
-        j0 = i & ~(1 << shift)
-        j1 = i | (1 << shift)
-        if bit == 0:
-            new[j0] += inv_sqrt2 * amp
-            new[j1] += inv_sqrt2 * amp
-        else:
-            new[j0] += inv_sqrt2 * amp
-            new[j1] -= inv_sqrt2 * amp
-    return new
-
-def _apply_cnot(state, n, control, target):
-    new = [0j] * len(state)
-    c_shift = n - 1 - control
-    t_shift = n - 1 - target
-    for i, amp in enumerate(state):
-        j = i ^ (1 << t_shift) if ((i >> c_shift) & 1) else i
-        new[j] += amp
-    return new
 def _probabilities(state):
     n = int(math.log2(len(state)))
     out = {}
@@ -167,7 +131,9 @@ def run_glassbit():
 
             state = _basis_state(basis)
             ops = []
-            print("Enter operations: H q | X q | Z q | CNOT c t")
+            session = Session()
+            print("Enter operations: H q | X q | Z q | CNOT c t | OP name")
+            print("OP runs a roster operator: " + ", ".join(roster_names()))
             print("Blank line to run.\n")
             while True:
                 line = input("op> ").strip()
@@ -180,23 +146,28 @@ def run_glassbit():
                         q = int(parts[1])
                         if q < 0 or q >= n:
                             raise ValueError
-                        if gate == "H":
-                            state = _apply_h(state, n, q)
-                        elif gate == "X":
-                            state = _apply_x(state, n, q)
-                        elif gate == "Z":
-                            state = _apply_z(state, n, q)
+                        state = session.run(GATES[gate], state, target=q)
                         ops.append({"gate": gate, "target": q})
                     elif len(parts) == 3 and parts[0].upper() == "CNOT":
                         c = int(parts[1])
                         t = int(parts[2])
                         if c < 0 or c >= n or t < 0 or t >= n or c == t:
                             raise ValueError
-                        state = _apply_cnot(state, n, c, t)
+                        state = session.run("cnot", state, control=c, target=t)
                         ops.append({"gate": "CNOT", "control": c, "target": t})
+                    elif len(parts) == 2 and parts[0].upper() == "OP":
+                        if parts[1] not in roster_names():
+                            raise ValueError
+                        after = session.run(parts[1], state)
+                        if not isinstance(after, list) or len(after) != len(state):
+                            raise ValueError
+                        state = after
+                        ops.append({"operator": parts[1]})
                     else:
                         print("Unrecognized operation.")
-                except ValueError:
+                except AxiomViolation as e:
+                    print(f"Refused: {e}. State unchanged.")
+                except (ValueError, TypeError, AttributeError):
                     print("Invalid operation parameters.")
             state = _normalize(state)
             ghz_fidelity = None
@@ -215,6 +186,7 @@ def run_glassbit():
                 "top_amplitudes": _top_amplitudes(state),
                 "purity_q0_proxy": round(_measure_first_qubit_purity_proxy(state, n), 12),
                 "fidelity_to_ghz_same_n": ghz_fidelity,
+                "governance": session.stamp(),
             }
             print(json.dumps(receipt, indent=2))
 

@@ -35,8 +35,8 @@ contradict each other.
 
 ## Rules
 
-A rule is one true-or-false expression over `before` and `after`. Counts weigh
-themselves and an amplitude z weighs |z|^2.
+A rule is one true-or-false expression over `before` and `after`. It sees weights:
+a count weighs itself and an amplitude z weighs |z|^2. Phases are not visible.
 
 Functions: `total(s)`, `keys(s)`, `values(s)`, `value(s, key)`, `close(a, b)`,
 `abs`, `all`, `any`, `len`, `max`, `min`, `sum`.
@@ -56,4 +56,5 @@ side, then inject the other side's axioms again.
 ## Where enforcement happens
 
 `TrinityKernel.dispatch_operator` (used by `lucent.py run`) checks every result.
+So does LucentGhost's GlassBitToolKit, through `lucentghost/governance.py`.
 Calling an operator function directly in Python does not.

@@ -1,0 +1,28 @@
+{
+  "id": "LTO.Hadamard.v1",
+  "name": "hadamard",
+  "version": "1.0.0",
+  "symbol": "H",
+  "layer": "axiom_engine",
+  "category": "quantum_gate",
+  "status": "canonical",
+  "kind": "operator",
+  "dispatch_name": "hadamard",
+  "entrypoint": "src.axiom_engine.operators.hadamard:hadamard",
+  "forms": [
+    "state"
+  ],
+  "contract": "Hadamard gate on one qubit of a state vector: |0> becomes (|0>+|1>)/√2 and |1> becomes (|0>-|1>)/√2. Parameter: target (0 by default).",
+  "symbolic": "",
+  "examples": [
+    [
+      0.6,
+      [
+        0,
+        0.8
+      ],
+      0,
+      0
+    ]
+  ]
+}

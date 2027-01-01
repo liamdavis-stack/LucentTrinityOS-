@@ -1,0 +1,18 @@
+{
+  "id": "LTO.Cross.v1",
+  "name": "cross",
+  "version": "1.0.0",
+  "symbol": "Cross",
+  "layer": "axiom_engine",
+  "category": "quantum_operator",
+  "status": "canonical",
+  "kind": "operator",
+  "dispatch_name": "cross",
+  "entrypoint": "src.axiom_engine.operators.cross:cross",
+  "forms": [
+    "matrix"
+  ],
+  "contract": "8x8 permutation unitary on three qubits: |a b c> becomes |b c a>. Applying it three times restores the input.",
+  "symbolic": "",
+  "examples": []
+}

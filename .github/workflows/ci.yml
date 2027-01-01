@@ -29,5 +29,7 @@ jobs:
         run: |
           PYTHONPATH=. pytest -v
 
-      - name: Verify axiom canon
-        run: ./axiom verify
+      - name: Verify axiom canon and operator roster
+        run: |
+          ./axiom verify
+          ./operator verify

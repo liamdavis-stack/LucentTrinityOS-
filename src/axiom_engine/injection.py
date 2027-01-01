@@ -19,13 +19,12 @@ contradict each other; only rules are machine-checked.
 from __future__ import annotations
 
 import copy
-import hashlib
 import json
 import re
-import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+from .chain import Chain, digest
 from .rules import RuleError, compile_rule, is_state
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -46,27 +45,11 @@ class AxiomViolation(RuntimeError):
     """An operator result broke one or more active axioms."""
 
 
-def _probes() -> Dict[str, tuple]:
-    """Known-good (before, after) pair for every operator that maps states."""
-    from .operators.base import base
-    from .operators.omega_delta import omega_delta
-    from .operators.theta_entanglement_exchange import theta_entanglement_exchange
-    from .operators.xi_gamma import xi_gamma
+def _probes() -> Dict[str, List[tuple]]:
+    """Known-good (before, after) pairs for every roster operator that maps states."""
+    from .roster import Roster
 
-    counts = {"000": 256, "111": 256}
-    psi = [0.5, 0.5j, 0, 0.5, 0.5] + [0] * 11
-    out = {}
-    for name, fn, state in (("base", base, counts), ("omega_delta", omega_delta, counts),
-                            ("theta_entanglement_exchange", theta_entanglement_exchange, psi),
-                            ("xi_gamma", xi_gamma, counts)):
-        result = fn(copy.deepcopy(state))
-        out[name] = (state, getattr(result, "after", result))
-    return out
-
-
-def _digest(obj: Any) -> str:
-    text = json.dumps(obj, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+    return Roster().probes()
 
 
 def _norm(text: str) -> str:
@@ -81,7 +64,7 @@ class Canon:
     def __init__(self, root: Optional[Path] = None) -> None:
         self.root = Path(root or REPO_ROOT)
         self.dir = self.root / "axioms" / "canon"
-        self.ledger_path = self.root / "axioms" / "ledger.jsonl"
+        self.chain = Chain(self.root / "axioms" / "ledger.jsonl", "axiom")
         self.page_path = self.root / "AXIOMS.md"
 
     # --- reading ---------------------------------------------------------
@@ -98,9 +81,7 @@ class Canon:
         raise KeyError(f"no axiom '{axiom_id}' in the canon")
 
     def ledger(self) -> List[Dict[str, Any]]:
-        if not self.ledger_path.exists():
-            return []
-        return [json.loads(x) for x in self.ledger_path.read_text(encoding="utf-8").splitlines() if x]
+        return self.chain.entries()
 
     # --- gates -----------------------------------------------------------
     def examine(self, candidate: Dict[str, Any], replacing: bool = False) -> Dict[str, Any]:
@@ -160,7 +141,7 @@ class Canon:
             for before, after in ax["breaks"]:
                 if run(before, after, "a breaks example"):
                     raise AxiomRejected("B", f"rule is true for breaks example {before} -> {after}")
-            for name, (before, after) in probes.items():
+            for name, before, after in [(n, *pair) for n, pairs in probes.items() for pair in pairs]:
                 if governs(ax, name) and not run(before, after, name):
                     raise AxiomRejected("B", f"rule forbids normal behaviour of operator '{name}'. "
                                              "Change the rule or narrow applies_to")
@@ -203,42 +184,17 @@ class Canon:
         problems = self.verify(check_page=False)
         if problems:
             raise AxiomRejected("C", "the canon is not intact: " + "; ".join(problems))
-        entries = self.ledger()
-        receipt = {
-            "seq": len(entries) + 1,
-            "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-            "action": action, "axiom": ax["id"], "version": ax["version"],
-            "digest": _digest(ax),
-            "prev": entries[-1]["hash"] if entries else "",
-        }
-        receipt["hash"] = _digest(receipt)
         self.dir.mkdir(parents=True, exist_ok=True)
         (self.dir / f"{ax['id']}.json").write_text(
             json.dumps(ax, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        with self.ledger_path.open("a", encoding="utf-8") as f:
-            f.write(json.dumps(receipt, ensure_ascii=False) + "\n")
+        receipt = self.chain.append(action, ax["id"], ax["version"], digest(ax))
         self.page_path.write_text(self.render(), encoding="utf-8")
         return receipt
 
     # --- integrity and publishing ------------------------------------------
     def verify(self, check_page: bool = True) -> List[str]:
         """Return every mismatch between the ledger, the canon and AXIOMS.md."""
-        problems: List[str] = []
-        prev, latest = "", {}
-        for i, entry in enumerate(self.ledger(), 1):
-            body = {k: v for k, v in entry.items() if k != "hash"}
-            if entry["seq"] != i or entry["prev"] != prev or entry["hash"] != _digest(body):
-                problems.append(f"ledger receipt {i} is broken")
-            prev = entry["hash"]
-            latest[entry["axiom"]] = entry["digest"]
-        found = {a["id"]: _digest(a) for a in self.all()}
-        for axiom_id in sorted(set(found) | set(latest)):
-            if axiom_id not in latest:
-                problems.append(f"{axiom_id} has no receipt")
-            elif axiom_id not in found:
-                problems.append(f"{axiom_id} has a receipt but no file")
-            elif found[axiom_id] != latest[axiom_id]:
-                problems.append(f"{axiom_id} was edited without a receipt")
+        problems = self.chain.verify({a["id"]: digest(a) for a in self.all()})
         if check_page:
             page = self.page_path.read_text(encoding="utf-8") if self.page_path.exists() else ""
             if page != self.render():
@@ -247,12 +203,11 @@ class Canon:
 
     def render(self) -> str:
         active = self.active()
-        entries = self.ledger()
         lines = [
             "# Axiom canon", "",
             "Generated from `axioms/canon/` by `./axiom`. Do not edit by hand.", "",
-            f"Active axioms: {len(active)}. Ledger receipts: {len(entries)}. "
-            f"Head: `{entries[-1]['hash'][:12] if entries else 'none'}`.", "",
+            f"Active axioms: {len(active)}. Ledger receipts: {len(self.ledger())}. "
+            f"Head: `{self.chain.head()}`.", "",
             "- **Enforced** axioms have a rule. The kernel checks it on every state-changing "
             "operator run and refuses a result that breaks it.",
             "- **Guidance** axioms are statements only. Nothing checks them automatically; "

@@ -56,11 +56,12 @@ def is_state(x: Any) -> bool:
     return True
 
 
+# Inside a rule, `before` and `after` are already {key: weight} dicts.
 FUNCTIONS: Dict[str, Callable[..., Any]] = {
-    "total": lambda s: sum(weights(s).values()),
-    "keys": lambda s: list(weights(s)),
-    "values": lambda s: list(weights(s).values()),
-    "value": lambda s, k: weights(s).get(k, 0),
+    "total": lambda s: sum(s.values()),
+    "keys": lambda s: s.keys(),
+    "values": lambda s: s.values(),
+    "value": lambda s, k: s.get(k, 0),
     "close": lambda a, b: math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-9),
     "abs": abs, "all": all, "any": any, "len": len,
     "max": max, "min": min, "sum": sum,
@@ -104,7 +105,8 @@ def compile_rule(rule: str) -> Callable[[Any, Any], bool]:
     code = compile(tree, "<axiom>", "eval")
 
     def predicate(before: Any, after: Any) -> bool:
-        scope = {"__builtins__": {}, **FUNCTIONS, "before": before, "after": after}
+        scope = {"__builtins__": {}, **FUNCTIONS,
+                 "before": weights(before), "after": weights(after)}
         result = eval(code, scope)  # noqa: S307 - syntax restricted above
         if not isinstance(result, bool):
             raise RuleError("rule must produce true or false")

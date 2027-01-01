@@ -1,5 +1,15 @@
 from glassbit import run_glassbit
 
+
+def open_module(name):
+    """Run a module's own menu, or say which of its files is missing."""
+    try:
+        module = __import__(name)
+    except ModuleNotFoundError as e:
+        print(f"{name} cannot start: the file '{e.name}' is not in this repository.")
+        return
+    module.main()
+
 def banner():
     print("=" * 54)
     print("LUCENTGHOST v0.2".center(54))
@@ -26,13 +36,13 @@ def main():
         elif choice == "3":
             print("List WADs placeholder")
         elif choice == "4":
-            print("HillGenPro receipt demo placeholder")
+            open_module("hillgenpro")
         elif choice == "5":
             print("Empyrean Winter: Anathema placeholder")
         elif choice == "6":
             print("Lucent-C placeholder")
         elif choice == "7":
-            print("TempleBuilderPlus placeholder")
+            open_module("templebuilderplus")
         elif choice == "8":
             run_glassbit()
         elif choice == "0":

@@ -144,6 +144,9 @@ First-class documentation subsystem. Covers operators, definitions, properties, 
 ```
 AXIOMS.md           Active axioms (generated; the page to read)
 axiom               Axiom injection engine (./axiom --help)
+OPERATORS.md        Operator roster (generated)
+operator            Operator sandbox and roster tool (./operator --help)
+sandbox/operators/  Operator drafts
 axioms/             Axiom canon and receipts
 dashboard/          Dashboard interface layer
 docs/operators/     Operator catalog and reference
