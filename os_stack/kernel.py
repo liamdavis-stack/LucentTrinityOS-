@@ -46,6 +46,7 @@ class TrinityKernel:
 
         self.ledger_path = self.registry_dir / "ledger.log"
         self.canon_path = self.repo_root / "canon.log"
+        self.axioms = Canon(self.repo_root)
 
         self._operators_dir = self._resolve_package_dir(self.OPERATOR_PACKAGE)
 
@@ -117,16 +118,15 @@ class TrinityKernel:
             )
 
         try:
-            return run_governed(name, fn, *args, on_verdict=record, **kwargs)
+            return run_governed(name, fn, *args, canon=self.axioms, on_verdict=record, **kwargs)
         except AxiomViolation as e:
             raise KernelPanic(f"Axiom violation: {e}") from e
 
     def status(self) -> Dict[str, Any]:
-        canon = Canon()
         return {
             "operators": self.list_operators(),
-            "axioms": [a["id"] for a in canon.active()],
-            "canon_problems": canon.verify(),
+            "axioms": [a["id"] for a in self.axioms.active()],
+            "canon_problems": self.axioms.verify(),
         }
 
     def boot(self) -> Dict[str, Any]:
