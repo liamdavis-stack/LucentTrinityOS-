@@ -64,6 +64,20 @@ Section Kingdom.
   Qed.
 End Kingdom.
 
+(* Why VIII always yields and always returns: anything that loses at least 1 per
+   tick runs out within its starting amount. This covers VIII's reserve, and then
+   the room left in its memory. *)
+Theorem countdown_ends : forall (left loss : nat -> nat),
+  (forall n, 1 <= loss n) ->
+  (forall n, left (S n) = left n - loss n) ->
+  forall n, left 0 <= n -> left n = 0.
+Proof.
+  intros left loss Hl Hs.
+  assert (H : forall n, left n <= left 0 - n).
+  { induction n; [lia |]. rewrite Hs. pose proof (Hl n). lia. }
+  intros n Hn. pose proof (H n). lia.
+Qed.
+
 (* Without growing memory the guarantee fails: a fixed answer can lose forever. *)
 Theorem fixed_answer_can_lose : forall M, 2 <= M ->
   exists hit answer : nat -> nat,
@@ -78,4 +92,5 @@ Qed.
 Print Assumptions memory_guarantees_elimination.
 Print Assumptions full_answer_wins.
 Print Assumptions siege_never_ends.
+Print Assumptions countdown_ends.
 Print Assumptions fixed_answer_can_lose.

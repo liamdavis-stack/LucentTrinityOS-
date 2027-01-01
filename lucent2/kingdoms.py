@@ -85,15 +85,21 @@ class Dials:
 
     @property
     def tick_bound(self):
-        """By this tick light has certainly won. None means no guarantee.
+        """By this tick VIII has returned and light has won. None means no guarantee.
 
-        Light's answer grows by at least memory_gain per tick. Once it can refill
-        a whole kingdom in one tick, no push of any size survives the tick.
-        Proved as full_answer_wins in proofs/Elimination.v.
+        VIII's reserve falls by at least 1 per tick, so it yields within eight_reserve
+        ticks. Its memory then fills within VOLUME ticks, so it returns. IX comes with
+        it and binds dark, and light clears at least 1 unit per kingdom per tick.
+        Unlimited light is faster: it can soon refill a whole kingdom in one tick.
+        See countdown_ends, outgrown_then_eliminated and full_answer_wins in
+        proofs/Elimination.v.
         """
-        if not self.memory_gain or self.light_limit:
+        if not self.memory_gain or self.no_finality or self.light_discord:
             return None
-        return max(math.ceil(MAX_DARK / self.memory_gain), self.eight_reserve) + 2 * self.settle + 3
+        certain = self.eight_reserve + VOLUME + MAX_DARK + 2 * self.settle + 3
+        if self.light_limit:
+            return certain
+        return min(certain, max(math.ceil(MAX_DARK / self.memory_gain), self.eight_reserve) + 2 * self.settle + 3)
 
 
 @dataclass
@@ -128,6 +134,7 @@ class World:
         self.eliminated = set()
         self.tick_no = self.memory = self.clear_ticks = self.contained_ticks = 0
         self.reserve = dials.eight_reserve
+        self.why_returned, self.memory_at_yield = None, 0
         self.watershed = self.returned = self.arrived = self.finished = None
         self.history = []
         self.fallen = self.risen = 0
@@ -388,28 +395,47 @@ class World:
                           council=council, discord=discord)
 
     def _eight(self):
+        """VIII yields once, and always returns. Its return is an assurance.
+
+        ground     dark has taken enough of the map
+        contained  dark holds no kingdom, so the work is ready to finish
+        memory     neither happened, and VIII's memory has filled
+        """
         if self.watershed is None:
             if self.reserve <= 0:
                 self.on["VIII"], self.watershed = False, self.tick_no
+                self.memory_at_yield = self.memory
                 self.ledger.write("eight_yields", tick=self.tick_no)
                 self.ledger.write("judgment", tick=self.tick_no, of=["V", "VI"], verdict=V7.NO.name)
-        elif self.returned is None and self.arrived is None and self.dark_ground >= self.d.return_percent:
-            self.on["VIII"], self.returned = True, self.tick_no
-            self.ledger.write("eight_returns", tick=self.tick_no, dark_ground=self.dark_ground)
+            return
+        if self.returned is not None:
+            return
+        self.contained_ticks = 0 if self.dark_ground else self.contained_ticks + 1
+        if self.dark_ground >= self.d.return_percent and self.dark_ground:
+            self.why_returned = "ground"
+        elif self.d.no_finality:  # control: the assurance is switched off
+            return
+        elif self.contained_ticks >= self.d.settle:
+            self.why_returned = "contained"
+        elif self.memory - self.memory_at_yield >= VOLUME:
+            self.why_returned = "memory"
+        else:
+            return
+        self.on["VIII"], self.returned = True, self.tick_no
+        self.ledger.write("eight_returns", tick=self.tick_no, why=self.why_returned,
+                          dark_ground=self.dark_ground)
 
     def _nine(self):
-        """IX comes after judgment, with VIII, or once dark holds no kingdom.
+        """IX comes only with VIII, never alone.
 
         It binds V and VI, the effects are swept away, and then, once that has
         settled, V and VI are eliminated by a separate, approved act.
         """
         if self.watershed is None:
             return
-        self.contained_ticks = 0 if self.dark_ground else self.contained_ticks + 1
-        if self.arrived is None and not self.d.no_finality and (
-                self.returned is not None or self.contained_ticks >= self.d.settle):
+        if self.arrived is None and self.returned is not None and not self.d.no_finality:
             self.on["IX"], self.arrived = True, self.tick_no
-            self.ledger.write("nine_arrives", tick=self.tick_no, with_eight=self.returned is not None)
+            self.ledger.write("nine_arrives", tick=self.tick_no)
         clear = all(k.dark == 0 for k in self.k.values())
         self.clear_ticks = self.clear_ticks + 1 if clear else 0
         if self.clear_ticks < self.d.settle or not (self.arrived or self.d.no_finality):
@@ -512,8 +538,8 @@ def audit(ledger):
             memory = data["memory"]
         elif event == "nine_arrives":
             arrived = True
-            if not watershed:
-                problems.append("IX came before judgment")
+            if not watershed or "VIII" in off:
+                problems.append("IX came before judgment or without VIII")
         elif event == "sacrifice":
             giver, saved = tuple(data["giver"]), tuple(data["saved"])
             if giver == seat or abs(giver[0] - saved[0]) + abs(giver[1] - saved[1]) != 1 \
@@ -535,6 +561,8 @@ def audit(ledger):
         elif event == "finality":
             seen_finality = True
     last = ledger.receipts[-1]["data"]
+    if seen_finality and "VIII" in off and not dials.no_finality:
+        problems.append("finality declared without VIII")
     if seen_finality and last["fallen"] != last["risen"]:
         problems.append("finality declared before every fallen kingdom rose")
     if seen_finality and any(dark.values()):
@@ -581,6 +609,7 @@ def explain(ledger, window=50):
         "at_peak": pace(lights[max(0, peak - 5):peak + 5]),
         "at_end": pace(last),
         "eight_returned": events.get("eight_returns"),
+        "why_returned": next((r["data"]["why"] for r in ledger.receipts if r["event"] == "eight_returns"), None),
         "nine_arrived": events.get("nine_arrives"),
         "still_dark": {
             k: {"ticks_dark": len(v), "push": round(sum(c[2] for c in v) / len(v)),

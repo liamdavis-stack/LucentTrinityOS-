@@ -22,9 +22,6 @@ def test_the_model_can_fail():
     """If these ever finish, light's win has been hard-coded."""
     weak = World(Dials(memory_gain=0, no_finality=1)).run(1500)
     assert weak.finished is None
-    # Canon rules, but light nearly powerless and VIII set never to return in time.
-    stuck = World(Dials(light_limit=1, return_percent=100)).run(1500)
-    assert stuck.finished is None and stuck.dark_ground > 50
 
 
 def test_order_of_events():
@@ -249,11 +246,10 @@ def test_every_fallen_kingdom_rises():
         assert not any(k.gave for k in world.k.values())
 
 
-def test_sacrifice_ends_the_foothold():
+def test_sacrifice_shortens_the_foothold():
     hard = {"light_limit": 200, "council_reach": 16}
-    ends = [World(Dials(seed=s, **hard)).run(4000).finished for s in range(4)]
-    assert all(ends)
-    assert not all(World(Dials(seed=s, sacrifice=0, **hard)).run(1000).finished for s in range(4))
+    given, kept = (sum(World(Dials(seed=s, sacrifice=x, **hard)).run().finished for s in range(8)) for x in (1, 0))
+    assert given < kept
 
 
 def test_audit_catches_false_sacrifice():
@@ -267,6 +263,32 @@ def test_audit_catches_false_sacrifice():
 
 def test_sacrifice_at_the_source_opens_the_way_for_nine():
     world = World(Dials(seed=0, light_limit=200, council_reach=16)).run(4000)
-    assert world.returned is None
+    assert world.why_returned == "contained"
     assert any(r["event"] == "sacrifice" and tuple(r["data"]["saved"]) == world.origin
                and world.arrived - 3 < r["data"]["tick"] <= world.arrived for r in world.ledger.receipts)
+
+
+@pytest.mark.parametrize("dials", [
+    {}, {"spread": 1}, {"spread": 300}, {"spread": 900}, {"spread": 900, "council_reach": 12},
+    {"light_limit": 200, "council_reach": 16}, {"blinders": 0, "dark_aim": 100}, {"return_percent": 100},
+])
+def test_eight_always_returns_and_nine_never_comes_alone(dials):
+    for seed in range(5):
+        world = World(Dials(seed=seed, **dials)).run()
+        assert world.returned is not None and world.returned == world.arrived
+        assert world.finished is not None and world.finished <= world.d.tick_bound
+
+
+def test_eight_returns_by_memory_when_nothing_else_brings_it():
+    """Light nearly powerless, and dark never reaching the mark."""
+    world = World(Dials(light_limit=1, return_percent=100)).run()
+    assert world.why_returned == "memory" and world.finished <= world.d.tick_bound
+    assert audit(world.ledger) == []
+
+
+def test_audit_rejects_nine_without_eight():
+    forged = Ledger()
+    for r in World(Dials()).run().ledger.receipts:
+        if r["event"] != "eight_returns":
+            forged.write(r["event"], **r["data"])
+    assert any("without VIII" in p for p in audit(forged))

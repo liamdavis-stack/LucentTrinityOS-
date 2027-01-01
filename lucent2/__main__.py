@@ -12,7 +12,7 @@ from .ledger import Ledger
 def report(world):
     peak = max(h["ground"] for h in world.history)
     ended = f"tick {world.finished}" if world.finished else f"not finished after {world.tick_no} ticks"
-    print(f"finality: {ended} | watershed: {world.watershed} | eight returns: {world.returned} | "
+    print(f"finality: {ended} | watershed: {world.watershed} | eight returns: {world.returned} ({world.why_returned}) | "
           f"peak dark ground: {peak:.0f}% | dark now: {world.dark_percent:.1f}%")
     problems = audit(world.ledger)
     print(f"audit: {'PASS' if not problems else problems} ({len(world.ledger.receipts)} receipts)")
@@ -38,13 +38,14 @@ def run(args, dials):
 
 
 def random_dials(rng):
-    """Any in-canon setting, including ones far more hostile than the default."""
+    """Any setting with light's memory and finality, including ones far more hostile than the default."""
     return Dials(width=rng.randint(1, 8), height=rng.randint(1, 8), seed=rng.randrange(10**9),
                  spread=rng.choice((1, 50, 200, 600, 1000, 1500)), leap_percent=rng.randint(0, 100),
                  restoration=rng.choice((0, 0, 6)), memory_gain=rng.choice((1, 1, 3)),
                  help_strength=rng.choice((0, 0, 12)), eight_reserve=rng.choice((1, 500, 3000)),
                  return_percent=rng.randint(0, 100),
-                 dark_memory=rng.choice((0, 100, 400, 2000)), turbulence=rng.choice((0, 50, 100)), sacrifice=rng.choice((0, 1)), blinders=rng.choice((0, 50, 100)), council_reach=rng.choice((0, 4, 16)),
+                 dark_memory=rng.choice((0, 100, 400, 2000)), turbulence=rng.choice((0, 50, 100)), sacrifice=rng.choice((0, 1)),
+                 light_limit=rng.choice((0, 0, 1, 50, 200)), blinders=rng.choice((0, 50, 100)), council_reach=rng.choice((0, 4, 16)),
                  settle=rng.randint(1, 5), population=10)
 
 
@@ -55,7 +56,7 @@ def falsify(args, _dials):
         dials = random_dials(rng)
         world = World(dials).run()
         problems = audit(world.ledger)
-        if world.finished is None or problems:
+        if world.finished is None or world.returned is None or problems:
             print("COUNTEREXAMPLE", dials, problems)
             return 1
         latest = max(latest, world.finished / dials.tick_bound)
@@ -98,7 +99,7 @@ def _duel_run(job):
     broken = {"lawless_help", "light_discord"} & set(change)
     assert broken or not audit(world.ledger)
     tail = world.history[-100:]
-    return {"won": world.finished is not None, "back": world.returned is not None,
+    return {"won": world.finished is not None, "back": world.why_returned == "ground",
             "peak": max(h["ground"] for h in world.history),
             "end": sum(h["ground"] for h in tail) / len(tail) if not world.finished else 0,
             "tick": world.finished}
@@ -108,7 +109,7 @@ def duel(args, _dials):
     """Compare canon dark with a dark that mirrors light. Prints Markdown."""
     with Pool() as pool:
         for title, setting in SETTINGS:
-            print(f"### {title}\n\n| Dark | Light won | VIII returned | Peak dark ground | "
+            print(f"### {title}\n\n| Dark | Light won | VIII forced back by lost ground | Peak dark ground | "
                   "Dark ground at the end | Median tick light finished |\n|---|---|---|---|---|---|")
             for label, dark in DARKS:
                 rows = pool.map(_duel_run, [(s, args.ticks, {**setting, **dark}) for s in range(args.runs)])
@@ -140,7 +141,7 @@ def salience(args, _dials):
     steps = (("crisis, then tend, then retake", {"council_order": 2, "sacrifice": 0}),
              ("crisis, restoration", {"sacrifice": 0}),
              ("crisis, sacrifice, restoration", {}))
-    print("| Setting | Light's order | Peak dark ground | VIII returned | Finished |\n|---|---|---|---|---|")
+    print("| Setting | Light's order | Peak dark ground | VIII forced back by lost ground | Finished |\n|---|---|---|---|---|")
     with Pool() as pool:
         for title, setting in settings:
             for label, step in steps:
@@ -151,7 +152,7 @@ def salience(args, _dials):
 
 def unity(args, _dials):
     """What happens as more of light's vectors work against the rest. Prints Markdown."""
-    print("| Light against itself | Peak dark ground | VIII returned |\n|---|---|---|")
+    print("| Light against itself | Peak dark ground | VIII forced back by lost ground |\n|---|---|---|")
     with Pool() as pool:
         for percent in (0, 5, 10, 20, 50):
             change = {"spread": 900, "council_reach": 12, "light_discord": percent}
@@ -168,7 +169,8 @@ def why(args, _dials):
     print(f"dark's peak: {e['peak_ground_percent']}% of kingdoms at tick {e['peak_tick']}")
     print(f"per contested kingdom per tick, dark's push vs what removed it (light plus turbulence): "
           f"{e['at_peak'][0]} vs {e['at_peak'][1]} at the peak, {e['at_end'][0]} vs {e['at_end'][1]} at the end")
-    print(f"VIII returned: {e['eight_returned'] or 'never'}")
+    print(f"VIII returned: {e['eight_returned'] or 'never'}"
+          + (f" ({e['why_returned']})" if e["why_returned"] else ""))
     if e["finished"]:
         print(f"light finished at tick {e['finished']}")
         return
@@ -218,7 +220,7 @@ def main():
         p.add_argument("--save", help="write the receipts to this file") if name == "run" else \
             p.add_argument("--every", type=int, default=40)
         p.set_defaults(fn=fn)
-    p = sub.add_parser("falsify", help="search for a run that breaks the model")
+    p = sub.add_parser("falsify", help="search for a run dark wins or VIII misses")
     p.add_argument("--runs", type=int, default=50)
     p.add_argument("--seed", type=int, default=0)
     p.set_defaults(fn=falsify)
