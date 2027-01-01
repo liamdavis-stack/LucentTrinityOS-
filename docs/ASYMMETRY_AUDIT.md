@@ -28,7 +28,13 @@ Total help per tick is fixed, so more for one kingdom means less for the rest.
 
 Dark push 900. Each row gives both councils the same total help.
 
-
+| Total help per tick | Peak dark, split evenly | Peak dark, sent by need |
+|---|---|---|
+| 192 | 55% | 55% |
+| 288 | 55% | 55% |
+| 384 | 54% | 54% |
+| 480 | 55% | 0% |
+| 576 | 54% | 0% |
 
 There is a tipping point near half of dark's push. VIII halves the push while it stands, so once
 the council can match that half, dark never takes a kingdom. At push 600 it lies between 240 and

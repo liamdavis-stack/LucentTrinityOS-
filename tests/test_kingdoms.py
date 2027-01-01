@@ -182,3 +182,15 @@ def test_help_by_need_beats_even_help_with_the_same_total():
                    for h in World(Dials(seed=s, spread=900, council_reach=12, even_help=even)).run().history)
 
     assert lost(0) == 0 < lost(1)
+
+
+def test_every_command_runs():
+    import subprocess
+    import sys
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    for cmd in (["govern"], ["run", "--width", "3", "--height", "3"], ["watch", "--width", "3", "--height", "3"],
+                ["council", "--runs", "1"], ["duel", "--runs", "1", "--ticks", "30"], ["falsify", "--runs", "2"],
+                ["audit", "docs/runs/default.jsonl"], ["explain", "docs/runs/default.jsonl"]):
+        out = subprocess.run([sys.executable, "-m", "lucent2", *cmd], cwd=root, capture_output=True, text=True)
+        assert out.returncode == 0, (cmd, out.stderr)

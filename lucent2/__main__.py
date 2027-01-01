@@ -205,7 +205,7 @@ def main():
     sub.add_parser("govern", help="agent governance demo").set_defaults(fn=govern)
     args = parser.parse_args()
     try:
-        dials = Dials(**{f.name: getattr(args, f.name) for f in fields(Dials)}) if hasattr(args, "spread") else None
+        dials = Dials(**{f.name: getattr(args, f.name) for f in fields(Dials)}) if hasattr(args, "width") else None
     except ValueError as e:
         parser.error(str(e))
     sys.exit(args.fn(args, dials) or 0)
