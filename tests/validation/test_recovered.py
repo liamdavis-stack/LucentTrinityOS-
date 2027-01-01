@@ -59,3 +59,13 @@ def test_early_proof_system_reports_its_failures(folder):
         text=True, capture_output=True, timeout=30, encoding="utf-8")
     assert done.returncode == 0, done.stderr
     assert "[1] Functor: ✗" in done.stdout and "Generated 4 conjectures" in done.stdout
+
+
+def test_compiled_core_runs_and_rejects_its_permutation(request):
+    pytest.importorskip("numpy")
+    done = subprocess.run(
+        [sys.executable, str(request.config.rootpath / "LTOS_Compiled_Core_Enhanced.py")],
+        text=True, capture_output=True, timeout=60, encoding="utf-8")
+    assert done.returncode == 0, done.stderr
+    assert "Initial state norm: 1.000000" in done.stdout
+    assert "M24 generator 0 valid: False" in done.stdout

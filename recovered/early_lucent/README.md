@@ -65,3 +65,26 @@ itself was not run.
 - Each step moves the state part of the way to a fixed target, then rescales it
   to length 1. This is ordinary arithmetic, not a quantum computation.
 - It always succeeds because nothing pushes back and the target is built in.
+
+## `LTOS_Compiled_Core_Enhanced.py` (repository root)
+
+The copy in the repository was cut off and could not run. Liam supplied the
+complete file, which now replaces it with the code unchanged. Checked over all
+4,096 codewords:
+
+| Claim | Result |
+|---|---|
+| Golay [24,12,8] code | No. Its lightest nonzero codeword has weight 4, not 8 |
+| Permutations preserve the code | No. They keep 64 and 16 of the 4,096 codewords |
+| Projects onto the Leech lattice | No. It rounds to even integers, and 379 of 500 test states came back unchanged |
+| Turns text into a repeatable unit vector | Yes |
+
+The file's own last check prints `M24 generator 0 valid: False`, which is correct.
+
+The genuine extended Golay code was built separately for comparison. It has 759
+octads, and two different octads share 0, 2 or 4 positions, as
+`iron_symmetry_prompt.md` says. `ltos_symmetry24/golay.py` uses the same
+incorrect matrix, and its comments warn that it is a placeholder.
+
+`finalize_sovereignty.py` still fails: it needs a `leech_basis` that no version
+of this class defines.

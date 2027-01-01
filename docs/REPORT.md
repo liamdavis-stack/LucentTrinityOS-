@@ -90,11 +90,11 @@ Not tested: iSH itself, and the Lean and Coq files.
 
 ## 5. Problems that remain
 
-1. **Eight Python files cannot be parsed**, so they cannot run:
-   `Houses/House_XIX/gravity_auditor.py`, `LTOS_Compiled_Core_Enhanced.py`,
-   `LucentUX_v4.py`, `OperatorAlgebra.py`, `QuantumCross.py`, `lt_os_quantum.py`,
+1. **Seven Python files cannot be parsed**, so they cannot run:
+   `Houses/House_XIX/gravity_auditor.py`, `LucentUX_v4.py`, `OperatorAlgebra.py`, `QuantumCross.py`, `lt_os_quantum.py`,
    `ltos_christos_quantum_kernel.py` and `replay/replay/demo_cli.py`. Some look
-   like damaged pastes.
+   like damaged pastes. `LTOS_Compiled_Core_Enhanced.py` was the eighth. It was
+   restored from Liam's complete copy.
 2. **`validation/validator.py` approves everything.** It returns `valid: True`
    without checking. Nothing in the engine uses it.
 3. **The formal proofs are incomplete.** `reach_omega.lean` has two `sorry` gaps,
