@@ -1,103 +1,79 @@
 # Audit: the asymmetry axiom
 
-Dark comparison: 40 seeds per row, 600 ticks at most (`python3 -m lucent2 duel --runs 40 --ticks 600`).
-Council comparison: 60 seeds per row (`python3 -m lucent2 council`).
-Receipts passed the arithmetic audit in every run.
+All numbers use light's full order of salience unless a table says otherwise. Receipts passed
+the audit in every run, except in controls that break light's law on purpose.
+Commands: `salience`, `council`, `unity`, and `duel --runs 40 --ticks 600`.
 
 ## The axiom as coded
 
 | | Light | Dark |
 |---|---|---|
-| Priority | Never contradicts itself; then crisis, then an ordered chain of duties | Spreads to the freshest ground next door |
+| Priority | 1 continuity, 2 crisis rescue, 3 sacrifice, 4 restoration | Spreads to the freshest ground next door |
 | View | The whole map | Blinders: only its neighbours |
 | Memory | Shared and permanent | Local, and lost with the ground |
 | Force | Adds up, and goes where it is needed | Random signs, so much of it cancels |
 | Cancelled force | None | Turbulence: tears at dark's own hold |
 | After IX arrives | Sweeps | Bound, makes no move |
 
-## Establishment: light's first priority
+## Light's salience
 
-Source, operators and vectors are one construct (`Establishment`). Vectors come only from
-operators, operators only from the source, and light has no other way to act. This ranks above
-crisis: if light cannot help lawfully, it does not help.
+1. **Continuity:** source, operators and vectors act as one and never contradict themselves.
+2. **Crisis rescue:** the council first keeps standing any light kingdom about to fall.
+3. **Sacrifice:** if that is not enough, a light neighbour takes the excess darkness on itself,
+   even if it falls. Darkness is moved, never made. VIII's seat is exempt, because without it
+   the council could reach no one.
+4. **Restoration:** every fallen kingdom is rebuilt, those who fell for another first.
 
-The audit holds every tick to this. Light must give exactly what it claims, through operators
-that are on, over open gates, within the council's total, and never against itself.
+Tending minor damage comes last. That step is not in Liam's list; it uses only what is left over.
 
-**What a divided light loses.** Dark push 900, 576 total help, 60 seeds (`python3 -m lucent2 unity`).
-Here some of light's vectors work against the rest, and cancel an equal amount:
+### What each step adds (40 seeds, up to 4,000 ticks)
+
+| Setting | Light's order | Peak dark ground | VIII returned | Finished |
+|---|---|---|---|---|
+| Push 600, default council | crisis, then tend, then retake | 46% | 19/40 | 40/40 |
+| Push 600, default council | crisis, restoration | 44% | 23/40 | 40/40 |
+| Push 600, default council | crisis, sacrifice, restoration | 32% | 8/40 | 40/40 |
+| Push 900, council twice the default | crisis, then tend, then retake | 54% | 40/40 | 40/40 |
+| Push 900, council twice the default | crisis, restoration | 54% | 40/40 | 40/40 |
+| Push 900, council twice the default | crisis, sacrifice, restoration | 9% | 7/40 | 40/40 |
+| Foothold: light limited to 200, large council | crisis, then tend, then retake | 29% | 6/40 | 12/40 |
+| Foothold: light limited to 200, large council | crisis, restoration | 40% | 18/40 | 21/40 |
+| Foothold: light limited to 200, large council | crisis, sacrifice, restoration | 21% | 1/40 | 40/40 |
+
+- **Sacrifice adds the most, and it ends the foothold.** With light limited, all 40 runs finished,
+  against 21 without it. The receipts show how. In 39 of the 40 runs IX came without VIII, and in
+  all 39 a neighbour had, within the last 3 ticks, taken on the darkness of the kingdom where
+  dark's source sits. That left dark holding no kingdom, which is what lets IX come.
+- **Restoration alone is mixed.** It finished more foothold runs (21 against 12), but dark's peak
+  rose, because help went to rebuilding before tending.
+- At the default, a run averaged 78 acts of sacrifice, and in about 29 the giver fell. Most givers bore the
+  load and stood. Every fallen kingdom rose before finality, in every finished run audited.
+- Refusing one-for-one trades gave similar peaks with far fewer falls (about 4 a run, not 29),
+  but at the default it took about twice as long to finish.
+
+### Help by need against even help (push 900, 60 seeds)
+
+| Total help per tick | Peak dark, split evenly | Peak dark, sent by need |
+|---|---|---|
+| 192 | 54% | 54% |
+| 288 | 54% | 52% |
+| 384 | 54% | 8% |
+| 480 | 53% | 0% |
+| 576 | 54% | 0% |
+
+### A light divided against itself (push 900, 576 total help, 60 seeds)
 
 | Light against itself | Peak dark ground | VIII returned |
 |---|---|---|
 | 0% | 0% | 0/60 |
-| 5% | 13% | 14/60 |
-| 10% | 33% | 36/60 |
-| 20% | 52% | 58/60 |
-| 50% | 56% | 60/60 |
+| 5% | 1% | 1/60 |
+| 10% | 6% | 7/60 |
+| 20% | 42% | 46/60 |
+| 50% | 57% | 60/60 |
 
-Part of this loss is plain arithmetic: a vector that opposes the rest removes its own force and
-cancels as much again. The size of the effect on the map is the finding.
+Sacrifice makes light more forgiving of small discord, but by 20% most of the gain is gone.
 
-**What keeping the law costs.** As a control, the council was allowed to send help through closed
-gates. Across five settings dark's peak moved by less than 1 point either way. In four of them the
-audit caught at least 57 of 60 lawless runs. In the fifth, dark took nothing and the chance to
-break the law never arose.
-
-**A contradiction found in this project.** When salience was first added, the council's help was a
-bare number with no operator behind it. That broke this rule. It is fixed, and totals did not change.
-
-With the small default council, a divided light let dark take more ground but often finished
-sooner, because the larger loss brought VIII back.
-
-## Salience: the council's chain of duties
-
-1. **Crisis:** a light kingdom that will fall this tick. It gets what keeps it standing, no more.
-2. **Threat:** the dark kingdoms beside it.
-3. **Tend:** other damaged light kingdoms.
-4. **Retake:** other dark ground.
-
-Total help per tick is fixed, so more for one kingdom means less for the rest.
-
-### Sending help by need is what matters most
-
-Dark push 900. Each row gives both councils the same total help.
-
-| Total help per tick | Peak dark, split evenly | Peak dark, sent by need |
-|---|---|---|
-| 192 | 55% | 55% |
-| 288 | 55% | 55% |
-| 384 | 54% | 54% |
-| 480 | 55% | 0% |
-| 576 | 54% | 0% |
-
-There is a tipping point near half of dark's push. VIII halves the push while it stands, so once
-the council can match that half, dark never takes a kingdom. At push 600 it lies between 240 and
-288. At push 900 it lies between 384 and 480. Split evenly, the same help never reached it.
-
-### The order of duties matters less, and only sometimes
-
-With help by need, order changed little: below the tipping point peaks were within about 4
-points, and above it dark was stopped in every order. With even help, order showed most at push 900 with strength
-50 and 4 kingdoms helped:
-
-| Order | Peak dark ground |
-|---|---|
-| tend, retake | 24% |
-| crisis, tend, retake | 15% |
-| retake, tend | 7% |
-| crisis, threat, tend, retake | 5% |
-
-In some other settings retaking first did as well or better.
-
-## Dark's nature
-
-- **Blinders win ground and lose the war.** With light off, blinded dark takes half the map in 13
-  ticks against 17, but wastes 35% of its force on itself against 25%. At push 600 it brought VIII
-  back in 22 of 40 runs, against 0 of 40 without blinders, and light finished sooner (50 against 81).
-- **Strategy pays only when dark is strong.** At push 900 strategic dark lasted to tick 190, against
-  33 blinded. At push 600 it was finished by tick 30.
-- **Dark cannot complete its hold alone.** With light off it peaks at 95% and ends near 86%.
-  Without turbulence it holds 100%.
+## Dark's nature (40 seeds, 600 ticks at most)
 
 ### Light switched off
 
@@ -113,48 +89,52 @@ In some other settings retaking first did as well or better.
 
 | Dark | Light won | VIII returned | Peak dark ground | Dark ground at the end | Median tick light finished |
 |---|---|---|---|---|---|
-| canon: blinded | 40/40 | 22/40 | 45% | 0% | 50 |
-| no blinders | 40/40 | 0/40 | 12% | 0% | 81 |
-| strategic: learns where to strike | 40/40 | 0/40 | 2% | 0% | 30 |
-| canon, without turbulence | 40/40 | 40/40 | 53% | 0% | 42 |
-| mirror of light | 40/40 | 39/40 | 52% | 0% | 50 |
+| canon: blinded | 40/40 | 8/40 | 32% | 0% | 50 |
+| no blinders | 40/40 | 0/40 | 1% | 0% | 24 |
+| strategic: learns where to strike | 40/40 | 0/40 | 0% | 0% | 26 |
+| canon, without turbulence | 40/40 | 33/40 | 44% | 0% | 40 |
+| mirror of light | 40/40 | 40/40 | 52% | 0% | 41 |
 
 ### Light as in canon, dark push 900
 
 | Dark | Light won | VIII returned | Peak dark ground | Dark ground at the end | Median tick light finished |
 |---|---|---|---|---|---|
-| canon: blinded | 40/40 | 40/40 | 54% | 0% | 33 |
-| no blinders | 40/40 | 40/40 | 53% | 0% | 37 |
-| strategic: learns where to strike | 40/40 | 0/40 | 10% | 0% | 190 |
-| canon, without turbulence | 40/40 | 40/40 | 55% | 0% | 33 |
-| mirror of light | 40/40 | 40/40 | 54% | 0% | 35 |
+| canon: blinded | 40/40 | 39/40 | 53% | 0% | 31 |
+| no blinders | 40/40 | 28/40 | 41% | 0% | 35 |
+| strategic: learns where to strike | 40/40 | 0/40 | 0% | 0% | 21 |
+| canon, without turbulence | 40/40 | 40/40 | 57% | 0% | 32 |
+| mirror of light | 40/40 | 40/40 | 56% | 0% | 33 |
 
 ### Light limited to 200 per kingdom per tick
 
 | Dark | Light won | VIII returned | Peak dark ground | Dark ground at the end | Median tick light finished |
 |---|---|---|---|---|---|
-| canon: blinded | 30/40 | 30/40 | 48% | 1% | 44 |
-| no blinders | 40/40 | 0/40 | 17% | 0% | 139 |
-| strategic: learns where to strike | 40/40 | 0/40 | 2% | 0% | 30 |
-| canon, without turbulence | 40/40 | 40/40 | 53% | 0% | 42 |
-| mirror of light | 40/40 | 40/40 | 52% | 0% | 48 |
+| canon: blinded | 30/40 | 11/40 | 40% | 0% | 54 |
+| no blinders | 40/40 | 0/40 | 5% | 0% | 26 |
+| strategic: learns where to strike | 40/40 | 0/40 | 0% | 0% | 27 |
+| canon, without turbulence | 40/40 | 39/40 | 52% | 0% | 38 |
+| mirror of light | 40/40 | 40/40 | 53% | 0% | 39 |
 
 "Mirror of light" and "strategic" are controls, not canon.
 
-## Open gap, and salience does not close it
+- **Dark cannot complete its hold alone.** With light off it peaks at 95% and ends near 86%.
+  Without turbulence it holds 100%.
+- **Blinders no longer cost dark the war.** An earlier audit found that strategic dark outlasted
+  blinded dark at push 900. Against light's full order that is reversed: strategic dark is stopped at
+  once, and the blind rush takes half the map. Blinders still waste more force (35% against 25%
+  with light off).
 
-With light limited to 200 per kingdom, canon dark was unfinished in 10 of 40 runs. With a larger
-council (768 total help) the gap grew: 50 of 60 unfinished with salience, against 27 of 60 when
-tending first with even help. Light contains dark so well that it never takes enough ground to
-bring VIII back, yet it keeps one foothold, so IX does not come either.
+## Closed: the foothold
+
+Earlier versions could leave dark holding one kingdom forever. With sacrifice, all 120 limited-light
+runs tested finished. The slowest took 2,007 ticks.
 
 ## What this does not show
 
 - Once IX arrives, the end is certain by canon rule. That part is not evidence for itself.
-- The default council is kept small (192 total help) so that the middle stage is contested.
-  That is a hand-picked dial. With a larger council, dark is stopped at its source.
-- The council sees each tick's damage perfectly and at once. Delay or bad information would weaken it.
-- These are results about the model, not about the world.
+- Light could still fail if nearly powerless, with VIII set never to return. A test checks this.
+- Turbulence, sacrifice and finality are rules chosen from the canon. These results show what
+  follows from them, not that they are true of the world.
 
 Saved runs in `docs/runs/`: `no_light`, `default`, and three at push 900 with 576 total help:
 `even_help`, `by_need` and `divided_light`. The last one fails its audit on purpose.

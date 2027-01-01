@@ -22,7 +22,8 @@ If this code and the I-IX canon disagree, the canon wins and the code is wrong.
 | IX binds dark, the effects are swept away, then V and VI go; never VIII | `_nine`, `eliminate` |
 | Dark's memory is a different kind from light's | `Kingdom.lessons`: local, and lost with the ground |
 | Establishment: source, operators and vectors, three and one; never contradicts itself | `Establishment.speak`, `_light_contradictions`; in the governor, `forbid` |
-| Lawful hierarchy, with crisis first (salience) | `ORDERS` and `_council` |
+| Salience 2 and 4: crisis rescue, restoration | `ORDERS` and `_council` |
+| Salience 3: a kingdom may fall to preserve another | `_sacrifice` |
 | Dark spreads first, with blinders | `blinders` in `_dark_phase` |
 | Turbulence: dark holds ground but its chaos corrodes it | Cancelled force in `_dark_phase` tears at dark's hold |
 | Gas, liquid, solid | Ground that stays fully light resists corrosion better |
@@ -40,8 +41,8 @@ If this code and the I-IX canon disagree, the canon wins and the code is wrong.
 4. **II, III and IV share one job:** sending help with I. The canon does not separate their roles.
 5. **The council for IX** is I-IV and VII, and all five must approve.
 6. **Obstruction** is cleared from the edge inward. Clearing it first is not a separate priority.
-7. **A threat counts as part of a crisis.** After saving a kingdom, the council turns to the dark
-   kingdom beside it before ordinary tending.
+7. **How sacrifice works:** the giver takes only the darkness above half, the healthiest neighbour
+   gives first, one-for-one trades are allowed, and VIII's seat is exempt.
 8. **II, III and IV have no separate rank yet,** so the hierarchy orders duties, not operators.
 9. All numeric dials are tuned by hand and carry no meaning of their own.
 

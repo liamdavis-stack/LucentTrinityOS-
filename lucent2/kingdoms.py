@@ -20,12 +20,14 @@ RIGHTEOUSNESS_SIGMA = 1.6832
 MATTER = (("solid", 12, 60), ("liquid", 4, 80), ("gas", 0, 100))
 
 
-# The council's chain of duties, first to last.
+# Light's salience: 1 continuity (Establishment), 2 crisis rescue, 3 sacrifice, 4 restoration.
+# The council carries out 2 and 4 in this order, and tends what is left. The last is canon.
 ORDERS = (
     ("tend", "retake"),
     ("retake", "tend"),
     ("crisis", "tend", "retake"),
     ("crisis", "threat", "tend", "retake"),
+    ("crisis", "restore", "tend"),
 )
 
 
@@ -47,11 +49,12 @@ class Dials:
     turbulence: int = 100      # percent of dark's cancelled force that turns on dark itself
     blinders: int = 100        # percent of dark pushes that see only the nearest fresh ground
     council_reach: int = 4     # size of the council's total help, in kingdoms' worth
+    sacrifice: int = 1         # 1: a light kingdom may fall for another; 2: only to save two or more
     # Controls. Each one removes part of the canon, to show what that part does.
     mirror_memory: int = 0     # 1: dark's memory is shared and permanent, like light's
     dark_unity: int = 0        # percent of dark pushes that land in phase (coordination)
     dark_aim: int = 0          # percent of pushes sent where pushing has worked best
-    council_order: int = 3     # which duties come first; see ORDERS
+    council_order: int = 4     # which duties come first; see ORDERS
     even_help: int = 0         # 1: the same help to each kingdom, instead of by need
     lawless_help: int = 0      # 1: the council ignores closed gates to reach a crisis
     light_discord: int = 0     # percent of light's vectors that work against the rest
@@ -64,7 +67,7 @@ class Dials:
             raise ValueError("dial out of range")
         if min(self.dark_memory, self.light_limit, self.mirror_memory, self.no_finality,
                self.turbulence,
-               self.council_reach, self.council_order, self.even_help, self.lawless_help) < 0:
+               self.council_reach, self.council_order, self.sacrifice, self.even_help, self.lawless_help) < 0:
             raise ValueError("dial out of range")
         if self.council_order >= len(ORDERS):
             raise ValueError("council_order out of range")
@@ -98,6 +101,7 @@ class Kingdom:
     dark: int = 0
     calm: int = 0          # ticks in a row fully light
     righteousness: float = 1.0
+    gave: bool = False     # fell for another, and has not yet risen
     lessons: int = 0       # dark's memory, in 1/1000 ticks: lives only in ground dark holds
 
     @property
@@ -126,6 +130,7 @@ class World:
         self.reserve = dials.eight_reserve
         self.watershed = self.returned = self.arrived = self.finished = None
         self.history = []
+        self.fallen = self.risen = 0
         self.worked = {}  # dark's memory of what each target yielded
         self.cells = [(x, y) for y in range(dials.height) for x in range(dials.width)]
         self.roads = {
@@ -272,6 +277,9 @@ class World:
             "threat": [(c, outlook[c]) for c in sorted(lost, key=lambda c: (outlook[c], c)) if c in beside],
             "tend": [(c, outlook[c]) for c in
                      sorted(held, key=lambda c: (not self.calls_for_help(c), -outlook[c], c))],
+            # Any fallen kingdom is rebuilt, those who fell for another first.
+            "restore": [(c, outlook[c]) for c in
+                        sorted(lost, key=lambda c: (not self.k[c].gave, outlook[c], c))],
             "retake": [(c, outlook[c]) for c in sorted(lost, key=lambda c: (outlook[c], c))],
         }
         each = 4 * d.help_strength  # one vector from each of I-IV
@@ -284,6 +292,41 @@ class World:
                 sent[c] = sent.get(c, 0) + give
                 budget -= give
         return sent
+
+    def _sacrifice(self, after):
+        """A light kingdom takes a falling neighbour's darkness on itself.
+
+        Dark is moved, never made. Only what keeps the neighbour standing is taken,
+        and one kingdom may bear this for several. The seat never falls this way,
+        because without it the council could reach no one.
+        """
+        line, borne, givers = VOLUME // 2, {}, set()
+        now = dict(after)
+        falling = sorted((c for c in self.cells if not self.k[c].is_dark and after[c] > line),
+                         key=lambda c: (after[c], c))
+        need = {c: after[c] - line for c in falling}
+        for c in falling:
+            if c in givers:
+                continue
+            able = [n for n in self.roads[c] if n != self.seat and not self.k[n].is_dark
+                    and (n in givers or now[n] <= line) and n not in need
+                    and now[n] + need[c] <= MAX_DARK]
+            if self.d.sacrifice == 2:  # never one for one
+                able = [n for n in able if n in givers or now[n] + need[c] <= line
+                        or sum(o in need and now[o] > line for o in self.roads[n]) >= 2]
+            if not able:
+                continue
+            giver = min(able, key=lambda n: (n not in givers, now[n], n))
+            now[c] -= need[c]
+            now[giver] += need[c]
+            borne[c] = borne.get(c, 0) - need[c]
+            borne[giver] = borne.get(giver, 0) + need[c]
+            fell = now[giver] > line
+            if fell:
+                givers.add(giver)
+                self.k[giver].gave = True
+            self.ledger.write("sacrifice", tick=self.tick_no, giver=giver, saved=c, borne=need[c], fell=fell)
+        return borne
 
     def _light_phase(self, corrosion, chaos):
         d, before = self.d, {c: k.dark for c, k in self.k.items()}
@@ -298,7 +341,7 @@ class World:
             outlook[c] = max(0, facing - sum(self.light.speak(own[c], self.on, limit).values()))
         reached = set(self.cells) if d.lawless_help else self.reached_from_seat()
         sent = self._council(reached, outlook)
-        answers, by_operator, council, discord = {}, {}, [], 0
+        answers, gifts, by_operator, council, discord = {}, {}, {}, [], 0
         for c in self.cells:
             # I-IV act as one: each carries an equal share, and I carries the remainder.
             share, rest = divmod(sent.get(c, 0), 4)
@@ -317,21 +360,30 @@ class World:
             answers[c] = sum(given.values())
             if c in sent:
                 council.append([list(c), sent[c]])
-            if corrosion.get(c, 0) or before[c]:
-                for op, amount in given.items():
-                    by_operator[op] = by_operator.get(op, 0) + amount
+            gifts[c] = given
+        after = {}
+        for c in self.cells:
+            after[c] = max(0, min(MAX_DARK, before[c] + corrosion.get(c, 0)) - chaos.get(c, 0) - answers[c])
+        borne = self._sacrifice(after) if d.sacrifice else {}
         changes = []
         for c in self.cells:
             k, hit, torn = self.k[c], corrosion.get(c, 0), chaos.get(c, 0)
-            k.dark = max(0, min(MAX_DARK, before[c] + hit) - torn - answers[c])
+            was_dark = k.is_dark
+            k.dark = after[c] + borne.get(c, 0)
             # Dark keeps a lesson only in the share of its ground that it keeps.
             peak = min(MAX_DARK, before[c] + hit)
-            k.lessons = (k.lessons + 1000) * k.dark // peak if peak else 0
+            k.lessons = (k.lessons + 1000) * min(k.dark, peak) // peak if peak else 0
             k.calm = k.calm + 1 if k.dark == 0 else 0
             if d.dark_aim and hit:  # recent results count most
                 self.worked[c] = (self.worked.get(c, 0) + k.dark - before[c]) / 2
-            if hit or before[c]:
-                changes.append([list(c), before[c], hit, torn, answers[c], k.dark])
+            if k.is_dark and not was_dark:
+                self.fallen += 1
+            elif was_dark and not k.is_dark:
+                self.risen, k.gave = self.risen + 1, False
+            if hit or before[c] or c in borne:
+                for op, amount in gifts[c].items():
+                    by_operator[op] = by_operator.get(op, 0) + amount
+                changes.append([list(c), before[c], hit, torn, answers[c], borne.get(c, 0), k.dark])
         self.ledger.write("light", tick=self.tick_no, changes=changes, by_operator=by_operator,
                           council=council, discord=discord)
 
@@ -369,7 +421,8 @@ class World:
         self.eliminate("V", COUNCIL)
         self.eliminate("VI", COUNCIL)
         self.finished = self.tick_no
-        self.ledger.write("finality", tick=self.tick_no, preserved=sorted(set(CANON) - self.eliminated))
+        self.ledger.write("finality", tick=self.tick_no, fallen=self.fallen, risen=self.risen,
+                          preserved=sorted(set(CANON) - self.eliminated))
 
     def eliminate(self, name, approvals):
         if name not in ("V", "VI"):
@@ -439,12 +492,14 @@ def audit(ledger):
         if event == "light":
             problems += _light_contradictions(data, dark, dials, seat, off)
             touched = set()
-            for cell, before, hit, torn, answer, after in data["changes"]:
+            if sum(change[5] for change in data["changes"]):
+                problems.append(f"tick {data['tick']}: sacrifice made or lost darkness")
+            for cell, before, hit, torn, answer, borne, after in data["changes"]:
                 cell = tuple(cell)
                 touched.add(cell)
                 if dark.get(cell, 0) != before:
                     problems.append(f"tick {data['tick']}: {cell} changed without a receipt")
-                if after != max(0, min(MAX_DARK, before + hit) - torn - answer):
+                if after != max(0, min(MAX_DARK, before + hit) - torn - answer) + borne:
                     problems.append(f"tick {data['tick']}: {cell} does not add up")
                 dark[cell] = after
             if any(v for c, v in dark.items() if c not in touched):
@@ -459,6 +514,11 @@ def audit(ledger):
             arrived = True
             if not watershed:
                 problems.append("IX came before judgment")
+        elif event == "sacrifice":
+            giver, saved = tuple(data["giver"]), tuple(data["saved"])
+            if giver == seat or abs(giver[0] - saved[0]) + abs(giver[1] - saved[1]) != 1 \
+                    or any(dark.get(c, 0) * 2 > VOLUME for c in (giver, saved)):
+                problems.append(f"tick {data['tick']}: {giver} could not lawfully give for {saved}")
         elif event == "eight_yields":
             off.add("VIII")
         elif event == "eight_returns":
@@ -474,6 +534,9 @@ def audit(ledger):
                 problems.append("elimination without judgment, settlement and approval")
         elif event == "finality":
             seen_finality = True
+    last = ledger.receipts[-1]["data"]
+    if seen_finality and last["fallen"] != last["risen"]:
+        problems.append("finality declared before every fallen kingdom rose")
     if seen_finality and any(dark.values()):
         problems.append("finality declared while dark remained")
     return problems

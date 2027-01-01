@@ -44,7 +44,7 @@ def random_dials(rng):
                  restoration=rng.choice((0, 0, 6)), memory_gain=rng.choice((1, 1, 3)),
                  help_strength=rng.choice((0, 0, 12)), eight_reserve=rng.choice((1, 500, 3000)),
                  return_percent=rng.randint(0, 100),
-                 dark_memory=rng.choice((0, 100, 400, 2000)), turbulence=rng.choice((0, 50, 100)), blinders=rng.choice((0, 50, 100)), council_reach=rng.choice((0, 4, 16)),
+                 dark_memory=rng.choice((0, 100, 400, 2000)), turbulence=rng.choice((0, 50, 100)), sacrifice=rng.choice((0, 1)), blinders=rng.choice((0, 50, 100)), council_reach=rng.choice((0, 4, 16)),
                  settle=rng.randint(1, 5), population=10)
 
 
@@ -83,7 +83,7 @@ DARKS = (
     ("mirror of light", {"blinders": 0, "turbulence": 0, "mirror_memory": 1, "dark_unity": 100}),
 )
 NO_LIGHT = {"memory_gain": 0, "restoration": 0, "help_strength": 0, "no_finality": 1,
-            "eight_reserve": 1, "return_percent": 100}
+            "eight_reserve": 1, "return_percent": 100, "sacrifice": 0}
 SETTINGS = (
     ("Light switched off", NO_LIGHT),
     ("Light as in canon, dark push 600", {}),
@@ -130,6 +130,23 @@ def council(args, _dials):
                 rows = pool.map(_duel_run, [(s, 600, change) for s in range(args.runs)])
                 peaks.append(f"{sum(r['peak'] for r in rows) / len(rows):.0f}%")
             print(f"| {4 * Dials().help_strength * reach} | {peaks[0]} | {peaks[1]} |", flush=True)
+
+
+def salience(args, _dials):
+    """What sacrifice and restoration each add. Prints Markdown."""
+    settings = (("Push 600, default council", {}),
+                ("Push 900, council twice the default", {"spread": 900, "council_reach": 8}),
+                ("Foothold: light limited to 200, large council", {"light_limit": 200, "council_reach": 16}))
+    steps = (("crisis, then tend, then retake", {"council_order": 2, "sacrifice": 0}),
+             ("crisis, restoration", {"sacrifice": 0}),
+             ("crisis, sacrifice, restoration", {}))
+    print("| Setting | Light's order | Peak dark ground | VIII returned | Finished |\n|---|---|---|---|---|")
+    with Pool() as pool:
+        for title, setting in settings:
+            for label, step in steps:
+                rows = pool.map(_duel_run, [(s, args.ticks, {**setting, **step}) for s in range(args.runs)])
+                print(f"| {title} | {label} | {sum(r['peak'] for r in rows) / len(rows):.0f}% | "
+                      f"{sum(r['back'] for r in rows)}/{len(rows)} | {sum(r['won'] for r in rows)}/{len(rows)} |", flush=True)
 
 
 def unity(args, _dials):
@@ -219,6 +236,10 @@ def main():
     p.add_argument("--runs", type=int, default=60)
     p.add_argument("--spread", type=int, default=900)
     p.set_defaults(fn=council)
+    p = sub.add_parser("salience", help="what sacrifice and restoration add")
+    p.add_argument("--runs", type=int, default=40)
+    p.add_argument("--ticks", type=int, default=4000)
+    p.set_defaults(fn=salience)
     p = sub.add_parser("unity", help="what self-contradiction costs light")
     p.add_argument("--runs", type=int, default=60)
     p.set_defaults(fn=unity)

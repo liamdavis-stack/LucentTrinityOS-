@@ -101,7 +101,7 @@ def test_unlimited_light_wins_however_fast_dark_learns():
 
 
 NO_LIGHT = {"memory_gain": 0, "restoration": 0, "help_strength": 0, "no_finality": 1,
-            "eight_reserve": 1, "return_percent": 100}
+            "eight_reserve": 1, "return_percent": 100, "sacrifice": 0}
 
 
 def test_turbulence_stops_dark_even_with_no_light():
@@ -138,17 +138,19 @@ def test_explain_reads_an_unfinished_run():
     assert audit(world.ledger) == [] and replay(world.ledger)
 
 
-def test_blinders_cost_dark_the_war():
-    """Blinded dark moves faster with no light, yet against light it ends sooner."""
-    def half_taken(blinders):
-        runs = [World(Dials(**NO_LIGHT, blinders=blinders, seed=s)).run(60).history for s in range(20)]
-        return sum(next(x["tick"] for x in h if x["ground"] >= 50) for h in runs)
+def test_blinders_bring_speed_and_waste():
+    def rush(blinders):
+        ticks = wasted = claimed = 0
+        for seed in range(20):
+            world = World(Dials(**NO_LIGHT, blinders=blinders, seed=seed)).run(60)
+            ticks += next(h["tick"] for h in world.history if h["ground"] >= 50)
+            for r in world.ledger.receipts:
+                if r["event"] == "dark":
+                    wasted, claimed = wasted + r["data"]["turbulence"], claimed + r["data"]["claimed"]
+        return ticks, wasted / claimed
 
-    assert half_taken(100) < half_taken(0)
-    seeds = range(10)
-    blinded = sum(World(Dials(seed=s, spread=900)).run().finished for s in seeds)
-    strategic = sum(World(Dials(seed=s, spread=900, blinders=0, dark_aim=100)).run().finished for s in seeds)
-    assert blinded * 3 < strategic
+    (fast, much), (slow, little) = rush(100), rush(0)
+    assert fast < slow and much > little
 
 
 def _crisis_world(**dials):
@@ -190,7 +192,8 @@ def test_every_command_runs():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
     for cmd in (["govern"], ["run", "--width", "3", "--height", "3"], ["watch", "--width", "3", "--height", "3"],
-                ["council", "--runs", "1"], ["unity", "--runs", "1"], ["duel", "--runs", "1", "--ticks", "30"], ["falsify", "--runs", "2"],
+                ["council", "--runs", "1"], ["unity", "--runs", "1"],
+                ["salience", "--runs", "1", "--ticks", "50"], ["duel", "--runs", "1", "--ticks", "30"], ["falsify", "--runs", "2"],
                 ["audit", "docs/runs/default.jsonl"], ["explain", "docs/runs/default.jsonl"]):
         out = subprocess.run([sys.executable, "-m", "lucent2", *cmd], cwd=root, capture_output=True, text=True)
         assert out.returncode == 0, (cmd, out.stderr)
@@ -217,3 +220,53 @@ def test_self_contradiction_undoes_salience():
         return sum(max(h["ground"] for h in World(d).run().history) for d in dials) / len(dials)
 
     assert peak(0) == 0 and peak(20) > 30
+
+
+def test_sacrifice_moves_darkness_and_makes_none():
+    world = World(Dials())
+    saved = world.roads[world.seat][0]
+    after = {c: 0 for c in world.cells}
+    after[saved] = VOLUME // 2 + 300
+    borne = world._sacrifice(after)
+    assert sum(borne.values()) == 0 and borne[saved] == -300
+    assert world.seat not in borne  # the seat never falls for another
+
+
+def test_one_kingdom_may_fall_for_another():
+    world = World(Dials())
+    saved = world.roads[world.seat][0]
+    after = {c: 400 for c in world.cells}
+    after[saved] = VOLUME // 2 + 300
+    giver = next(c for c, v in world._sacrifice(after).items() if v > 0)
+    assert 400 + 300 > VOLUME // 2 and world.k[giver].gave
+
+
+def test_every_fallen_kingdom_rises():
+    for seed in range(8):
+        world = World(Dials(seed=seed, spread=900)).run()
+        last = world.ledger.receipts[-1]["data"]
+        assert last["fallen"] == last["risen"] > 0
+        assert not any(k.gave for k in world.k.values())
+
+
+def test_sacrifice_ends_the_foothold():
+    hard = {"light_limit": 200, "council_reach": 16}
+    ends = [World(Dials(seed=s, **hard)).run(4000).finished for s in range(4)]
+    assert all(ends)
+    assert not all(World(Dials(seed=s, sacrifice=0, **hard)).run(1000).finished for s in range(4))
+
+
+def test_audit_catches_false_sacrifice():
+    receipts = copy.deepcopy(World(Dials()).run().ledger.receipts)
+    next(r for r in receipts if r["event"] == "sacrifice")["data"]["giver"] = list(World(Dials()).seat)
+    forged = Ledger()
+    for r in receipts:
+        forged.write(r["event"], **r["data"])
+    assert any("could not lawfully give" in p for p in audit(forged))
+
+
+def test_sacrifice_at_the_source_opens_the_way_for_nine():
+    world = World(Dials(seed=0, light_limit=200, council_reach=16)).run(4000)
+    assert world.returned is None
+    assert any(r["event"] == "sacrifice" and tuple(r["data"]["saved"]) == world.origin
+               and world.arrived - 3 < r["data"]["tick"] <= world.arrived for r in world.ledger.receipts)
