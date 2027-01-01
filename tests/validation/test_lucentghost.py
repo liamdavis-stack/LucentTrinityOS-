@@ -20,12 +20,28 @@ def root(tmp_path):
     return tmp_path / "repo"
 
 
-def test_menu_opens_modules_and_names_missing_files(root):
-    done = _run(root, "lucentghost_v0_2.py", "7\n1\n7\nq\n4\n0\n")
+def test_menu_opens_temple_and_hillgen(root):
+    done = _run(root, "lucentghost_v0_2.py", "7\n1\n7\nq\n4\n3\n\nq\n0\n")
     assert done.returncode == 0, done.stderr
     assert "TEMPLEBUILDERPLUS OUTPUT" in done.stdout
-    if not (root / "lucentghost" / "lucent_operators.py").exists():
-        assert "'lucent_operators' is not in this repository" in done.stdout
+    assert "HILLGENPRO" in done.stdout and "Accepted" in done.stdout
+
+
+def test_menu_names_a_missing_file(root):
+    (root / "lucentghost" / "lucent_operators.py").unlink()
+    done = _run(root, "lucentghost_v0_2.py", "4\n0\n")
+    assert done.returncode == 0, done.stderr
+    assert "'lucent_operators' is not in this repository" in done.stdout
+
+
+def test_hillgen_receipt(root):
+    done = _run(root, "hillgenpro.py", "4\n2\ns\nq\n")
+    assert done.returncode == 0, done.stderr
+    (saved,) = (root / "lucentghost" / "receipts").iterdir()
+    receipt = json.loads(saved.read_text())
+    assert receipt["circuit"]["accepted"] and receipt["orthogonality"]["orthonormal"]
+    assert [b["vectors_in_block"] for b in receipt["direct_sum_blocks"]] == [2, 2]
+    assert receipt["governance"]["axioms_in_force"] == [a["id"] for a in Canon(root).active()]
 
 
 def test_temple_receipt_records_the_axioms_in_force(root):

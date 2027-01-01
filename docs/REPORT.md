@@ -1,13 +1,13 @@
 # Lucent system report
 
-1 January 2027. Covers the branch `claude/axiom-injection-engine`.
+1 January 2027. Updated after HillGenPro's missing file was recovered.
 
 ## Summary
 
 The axiom engine is usable. Operators can now be developed in a sandbox and
 promoted to a roster of nine. LucentGhost is part of this repository, and its
-GlassBit circuits run under the axioms. 7VEL and HillGenPro cannot start,
-because files they need were never committed. None of this is on `main` yet.
+GlassBit circuits run under the axioms. HillGenPro works again. 7VEL cannot
+start, because the `core` package it needs was never committed.
 
 ## 1. Is the axiom engine usable?
 
@@ -58,32 +58,36 @@ operator could instead move only what is there.
 | GlassBitToolKit | Works | Yes. Every gate is checked and listed in the receipt |
 | TempleBuilderPlus | Works | Recorded only. Saved receipts name the axioms in force |
 | Main menu | Works | Opens the modules. Options 1, 2, 3, 5 and 6 are still placeholders |
-| HillGenPro | Cannot start | No. `lucent_operators` is missing |
+| HillGenPro | Works | Recorded only. Saved receipts name the axioms in force |
 | 7VEL | Cannot start | No. The `core` package is missing |
 
-TempleBuilderPlus produces text, not state transitions, so the two enforced
-axioms have nothing to test there. Its receipts say so with an empty
-`transitions` list.
+TempleBuilderPlus produces text and HillGenPro builds vector spaces. Neither is
+a state transition, so the two enforced axioms have nothing to test there. Their
+receipts say so with an empty `transitions` list.
+
+`lucent_operators.py` was rebuilt from the compiled Python 3.9 copy in iSH, whose
+SHA-256 is `e608d9b355f303ca16e3dca19c1e93a3b7e028859d8209ba5e1b2cb241c3d81c`.
+The rebuilt source compiles to the same code with the same line numbers and has
+the same size, 8,151 bytes. Spacing or comments could still differ.
 
 GlassBit can also run any fitting roster operator with `OP name`, so a newly
 promoted operator is available there at once.
 
 ## 4. Evidence
 
-- 63 tests pass. Without NumPy and Qiskit, as in iSH, 56 pass and the 2 files
+- 65 tests pass. Without NumPy and Qiskit, as in iSH, 58 pass and the 2 files
   that need Qiskit are skipped. That was checked on Python 3.9, 3.11 and 3.13.
 - With enforcement deliberately switched off, 4 tests fail, as they should.
 - 200 random circuits (2,400 gates) gave exactly the same states as the original
   GlassBit code, and matched Qiskit to rounding error (1e-16).
 - A governed 14-qubit GHZ circuit took 0.3 seconds on the test machine.
 
-Not tested: iSH itself, GitHub's CI on this branch (it runs for `main` and for
-pull requests), and the Lean and Coq files.
+Not tested: iSH itself, and the Lean and Coq files.
 
 ## 5. Problems that remain
 
-1. **Missing files.** `core/` (7VEL) and `lucent_operators` (HillGenPro) are in
-   neither repository's history. If the originals still exist, commit them.
+1. **Missing files.** `core/` (7VEL) is in neither repository's history. If the
+   original or a compiled copy still exists, recover it.
 2. **Eight Python files cannot be parsed**, so they cannot run:
    `Houses/House_XIX/gravity_auditor.py`, `LTOS_Compiled_Core_Enhanced.py`,
    `LucentUX_v4.py`, `OperatorAlgebra.py`, `QuantumCross.py`, `lt_os_quantum.py`,
@@ -95,12 +99,11 @@ pull requests), and the Lean and Coq files.
    and `Convergence.lean` contains damaged text and assumes `reach_omega` as an
    axiom. Claims that rest on them are not proven.
 5. **Two copies of the project.** The old LucentGhost repository is unchanged.
-   Archive it once `main` holds this work, so that changes go to one place.
+   Archive it, so that changes go to one place.
 
 ## 6. Suggested order
 
-1. Merge this branch into `main`.
-2. Recover `core/` and `lucent_operators`, then connect 7VEL and HillGenPro.
-3. Add new axioms and operators.
-4. Repair or remove the eight broken files.
-5. Archive the old LucentGhost repository.
+1. Recover `core/`, then connect 7VEL.
+2. Add new axioms and operators.
+3. Repair or remove the eight broken files.
+4. Archive the old LucentGhost repository.
