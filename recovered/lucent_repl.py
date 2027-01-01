@@ -137,12 +137,20 @@ def main():
             buf.clear()
             continue
 
-        # run the code
+        # run the code: show the value of an expression, otherwise execute
         try:
-            exec(code_obj, env, env)
-            # if last line is an expression, show it (HolyC-like)
             try:
-                expr_obj = compile(buf[-1], "<lucent_repl_expr>", "eval")
+                expr_obj = compile(src, "<lucent_repl_expr>", "eval")
+            except SyntaxError:
+                exec(code_obj, env, env)
+            else:
                 val = eval(expr_obj, env, env)
                 if val is not None:
-         
+                    print(repr(val))
+        except Exception:
+            traceback.print_exc()
+        buf.clear()
+
+
+if __name__ == "__main__":
+    main()

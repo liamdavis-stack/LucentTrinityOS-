@@ -1,4 +1,3 @@
-cat << 'EOF' > equations/liam_davis_time_travel/simulations/ld_time_travel.py
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 import json, os

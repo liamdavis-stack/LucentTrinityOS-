@@ -1,1 +1,3 @@
-LucentTrinityOS+ Quantum Library Manifest\nIncludes: Bell, GHZ, QFT, Teleportation, Grover circuits\nCertified as Covenant XXXVIII
+LucentTrinityOS+ Quantum Library Manifest
+Includes: Bell, GHZ, QFT, Teleportation, Grover circuits
+Certified as Covenant XXXVIII

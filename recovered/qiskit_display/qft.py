@@ -1,1 +1,9 @@
-from qiskit import QuantumCircuit\n\nqc = QuantumCircuit(3)\nqc.h(0)\nqc.cp(3.14159/2,1,0)\nqc.h(1)\nqc.cp(3.14159/4,2,1)\nqc.h(2)\nprint(qc)
+from qiskit import QuantumCircuit
+
+qc = QuantumCircuit(3)
+qc.h(0)
+qc.cp(3.14159/2,1,0)
+qc.h(1)
+qc.cp(3.14159/4,2,1)
+qc.h(2)
+print(qc)

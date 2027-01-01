@@ -1,1 +1,10 @@
-from qiskit import QuantumCircuit\n\n# Placeholder for Shor's factoring routine\nqc = QuantumCircuit(4)\nqc.h([0,1,2])\nqc.cx(0,3)\nqc.cx(1,3)\nqc.cx(2,3)\nqc.measure_all()\nprint(qc)
+from qiskit import QuantumCircuit
+
+# Placeholder for Shor's factoring routine
+qc = QuantumCircuit(4)
+qc.h([0,1,2])
+qc.cx(0,3)
+qc.cx(1,3)
+qc.cx(2,3)
+qc.measure_all()
+print(qc)
