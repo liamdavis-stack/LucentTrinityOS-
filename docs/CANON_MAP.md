@@ -21,6 +21,8 @@ If this code and the I-IX canon disagree, the canon wins and the code is wrong.
 | VIII resists, yields, triggers judgment, returns | `_eight` |
 | IX binds dark, the effects are swept away, then V and VI go; never VIII | `_nine`, `eliminate` |
 | Dark's memory is a different kind from light's | `Kingdom.lessons`: local, and lost with the ground |
+| Light tends its own first, and sees the whole map | `_council` |
+| Dark spreads first, with blinders | `blinders` in `_dark_phase` |
 | Turbulence: dark holds ground but its chaos corrodes it | Cancelled force in `_dark_phase` tears at dark's hold |
 | Gas, liquid, solid | Ground that stays fully light resists corrosion better |
 | Holography | `World.tile` |
@@ -37,7 +39,8 @@ If this code and the I-IX canon disagree, the canon wins and the code is wrong.
 4. **II, III and IV share one job:** sending help with I. The canon does not separate their roles.
 5. **The council for IX** is I-IV and VII, and all five must approve.
 6. **Obstruction** is cleared from the edge inward. Clearing it first is not a separate priority.
-7. All numeric dials are tuned by hand and carry no meaning of their own.
+7. **Tending covers any damaged light kingdom**, those calling for help first, up to 16 a tick.
+8. All numeric dials are tuned by hand and carry no meaning of their own.
 
 ## Not in this version
 

@@ -44,7 +44,8 @@ def random_dials(rng):
                  restoration=rng.choice((0, 0, 6)), memory_gain=rng.choice((1, 1, 3)),
                  help_strength=rng.choice((0, 0, 12)), eight_reserve=rng.choice((1, 500, 3000)),
                  return_percent=rng.randint(0, 100),
-                 dark_memory=rng.choice((0, 100, 400, 2000)), turbulence=rng.choice((0, 50, 100)), settle=rng.randint(1, 5), population=10)
+                 dark_memory=rng.choice((0, 100, 400, 2000)), turbulence=rng.choice((0, 50, 100)), blinders=rng.choice((0, 50, 100)), council_reach=rng.choice((0, 4, 16)),
+                 settle=rng.randint(1, 5), population=10)
 
 
 def falsify(args, _dials):
@@ -75,15 +76,18 @@ def check(args, _dials):
 
 
 DARKS = (
-    ("canon", {}),
+    ("canon: blinded", {}),
+    ("no blinders", {"blinders": 0}),
+    ("strategic: learns where to strike", {"blinders": 0, "dark_aim": 100}),
     ("canon, without turbulence", {"turbulence": 0}),
-    ("mirror of light", {"turbulence": 0, "mirror_memory": 1, "dark_unity": 100}),
+    ("mirror of light", {"blinders": 0, "turbulence": 0, "mirror_memory": 1, "dark_unity": 100}),
 )
 NO_LIGHT = {"memory_gain": 0, "restoration": 0, "help_strength": 0, "no_finality": 1,
             "eight_reserve": 1, "return_percent": 100}
 SETTINGS = (
     ("Light switched off", NO_LIGHT),
-    ("Light as in canon", {}),
+    ("Light as in canon, dark push 600", {}),
+    ("Light as in canon, dark push 900", {"spread": 900}),
     ("Light limited to 200 per kingdom per tick", {"light_limit": 200}),
 )
 
@@ -93,11 +97,10 @@ def _duel_run(job):
     world = World(Dials(seed=seed, **change)).run(ticks)
     assert not audit(world.ledger)
     tail = world.history[-100:]
-    held = [k.lessons / 1000 for k in world.k.values() if k.is_dark]
     return {"won": world.finished is not None, "back": world.returned is not None,
             "peak": max(h["ground"] for h in world.history),
             "end": sum(h["ground"] for h in tail) / len(tail) if not world.finished else 0,
-            "memory": sum(held) / len(held) if held else 0}
+            "tick": world.finished}
 
 
 def duel(args, _dials):
@@ -105,12 +108,13 @@ def duel(args, _dials):
     with Pool() as pool:
         for title, setting in SETTINGS:
             print(f"### {title}\n\n| Dark | Light won | VIII returned | Peak dark ground | "
-                  "Dark ground at the end | Ticks of memory kept per dark kingdom |\n|---|---|---|---|---|---|")
+                  "Dark ground at the end | Median tick light finished |\n|---|---|---|---|---|---|")
             for label, dark in DARKS:
                 rows = pool.map(_duel_run, [(s, args.ticks, {**setting, **dark}) for s in range(args.runs)])
+                ends = sorted(r["tick"] for r in rows if r["won"])
                 n, mean = len(rows), lambda key: sum(r[key] for r in rows) / len(rows)
                 print(f"| {label} | {sum(r['won'] for r in rows)}/{n} | {sum(r['back'] for r in rows)}/{n} | "
-                      f"{mean('peak'):.0f}% | {mean('end'):.0f}% | {mean('memory'):.0f} |", flush=True)
+                      f"{mean('peak'):.0f}% | {mean('end'):.0f}% | {ends[len(ends) // 2] if ends else 'never'} |", flush=True)
             print()
 
 

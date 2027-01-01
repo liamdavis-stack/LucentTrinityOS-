@@ -36,10 +36,13 @@ class Dials:
     population: int = 100
     dark_memory: int = 100     # dark's learning rate; 100 is the same rate as light's default
     turbulence: int = 100      # percent of dark's cancelled force that turns on dark itself
+    blinders: int = 100        # percent of dark pushes that see only the nearest fresh ground
+    council_reach: int = 16    # kingdoms the council can help per tick
     # Controls. Each one removes part of the canon, to show what that part does.
     mirror_memory: int = 0     # 1: dark's memory is shared and permanent, like light's
     dark_unity: int = 0        # percent of dark pushes that land in phase (coordination)
     dark_aim: int = 0          # percent of pushes sent where pushing has worked best
+    light_expands: int = 0     # 1: light retakes dark ground before tending its own
     no_finality: int = 0       # 1: judgment does not bind and IX only waits
     light_limit: int = 0       # most light can restore per kingdom per tick (0 = no limit)
 
@@ -48,17 +51,19 @@ class Dials:
         if low < 1 or min(self.restoration, self.memory_gain, self.help_strength) < 0:
             raise ValueError("dial out of range")
         if min(self.dark_memory, self.light_limit, self.mirror_memory, self.no_finality,
-               self.turbulence) < 0:
+               self.turbulence,
+               self.council_reach, self.light_expands) < 0:
             raise ValueError("dial out of range")
         if any(not 0 <= p <= 100 for p in (self.leap_percent, self.return_percent,
-                                           self.dark_aim, self.dark_unity)):
+                                           self.dark_aim, self.dark_unity,
+                                           self.blinders)):
             raise ValueError("percent dials must be 0-100")
 
     @property
     def in_canon(self):
         """Light has unlimited memory and no control is switched on."""
         return self.memory_gain >= 1 and not (self.mirror_memory or self.dark_unity or self.dark_aim
-                                             or self.no_finality or self.light_limit)
+                                             or self.no_finality or self.light_limit or self.light_expands)
 
     @property
     def tick_bound(self):
@@ -196,7 +201,12 @@ class World:
                 options = [c] + self.roads[c]
                 # Dark attacks VIII from the beginning, so it favours the seat.
                 near = min(options, key=lambda o: abs(o[0] - self.seat[0]) + abs(o[1] - self.seat[1]))
-                if d.dark_aim and rng.randrange(100) < d.dark_aim:
+                if d.blinders and rng.randrange(100) < d.blinders and self.roads[c]:
+                    # Blinders: only the freshest ground next door exists. Dark does not
+                    # tend what it holds, see where its others push, or plan ahead.
+                    freshest = min(self.k[o].dark for o in self.roads[c])
+                    target = rng.choice([o for o in self.roads[c] if self.k[o].dark == freshest])
+                elif d.dark_aim and rng.randrange(100) < d.dark_aim:
                     target = max(options, key=lambda o: self.worked.get(o, 0))
                 else:
                     target = rng.choice(options + [near])
@@ -221,17 +231,30 @@ class World:
                           leaps=leaps, memory=self.memory, dark_lessons=sum(k.lessons for k in self.k.values()) // 1000)
         return corrosion, chaos
 
+    def _council(self, reached):
+        """Choose whom I-IV help. Light sees the whole map and tends its own first.
+
+        Any damage to a light kingdom counts, before it has to call. Help travels
+        over open gates and one kingdom past them, so blocked ground reopens inward.
+        """
+        in_reach = [c for c in self.cells if self.k[c].dark
+                    and (c in reached or any(n in reached for n in self.roads[c]))]
+        held = [c for c in in_reach if not self.k[c].is_dark]
+        lost = [c for c in in_reach if self.k[c].is_dark]
+        held.sort(key=lambda c: (not self.calls_for_help(c), -self.k[c].dark, c))
+        lost.sort(key=lambda c: (self.k[c].dark, c))
+        order = lost + held if self.d.light_expands else held + lost
+        return set(order[:self.d.council_reach])
+
     def _light_phase(self, corrosion, chaos):
         d, before = self.d, {c: k.dark for c, k in self.k.items()}
-        reached = self.reached_from_seat()
+        helped = self._council(self.reached_from_seat())
         answers = {}
         for c in self.cells:
             vectors = [Vector("VII", c, c, d.restoration + d.memory_gain * self.memory)]
+            if c in helped:
+                vectors += [Vector(op, self.seat, c, d.help_strength) for op in ("I", "II", "III", "IV")]
             if self.calls_for_help(c):
-                # Council help travels over open gates, and reaches one kingdom
-                # past them. So a blocked region is reopened from its edge inward.
-                if c in reached or any(n in reached for n in self.roads[c]):
-                    vectors += [Vector(op, self.seat, c, d.help_strength) for op in ("I", "II", "III", "IV")]
                 vectors += [Vector("IV", n, c, d.help_strength) for n in self.roads[c] if not self.k[n].is_dark]
             answers[c] = min(combine(vectors), d.light_limit) if d.light_limit else combine(vectors)
         changes = []

@@ -1,77 +1,91 @@
-# Audit: dark's memory and the asymmetry axiom
+# Audit: the asymmetry axiom
 
-20 seeds per row, 1,000 ticks at most. Receipts passed the arithmetic audit in every run.
-Repeat with `python3 -m lucent2 duel`.
+40 seeds per row, 600 ticks at most. Receipts passed the arithmetic audit in every run.
+Repeat with `python3 -m lucent2 duel --runs 40 --ticks 600`.
 
-## Finding
+## The axiom as coded
 
-**With no light at all, canon dark still cannot complete its hold on the map.** It spreads to
-about 92% of kingdoms, then its own chaos keeps tearing ground loose. Without turbulence it
-takes 100% and keeps it. So dark's limit comes from its own nature, not from light's strength.
+| | Light | Dark |
+|---|---|---|
+| Priority | Tends its own kingdoms, then retakes | Spreads to the freshest ground next door |
+| View | The whole map | Blinders: only its neighbours. It ignores what it holds and what its others do |
+| Memory | Shared and permanent | Local, and lost with the ground |
+| Force | Adds up | Random signs, so much of it cancels |
+| Cancelled force | None | Turbulence: tears at dark's own hold |
+| After IX arrives | Sweeps | Bound, makes no move |
 
-Turbulence also destroys dark's memory. Dark kept about 11 ticks of learning per kingdom, against
-about 990 without turbulence. Both learned at the same rate. Only one could keep it.
+## Findings
+
+1. **Blinders win ground and lose the war.** With light off, blinded dark takes half the map in
+   13 ticks on average, against 17 without blinders. More of its force is wasted on itself: 35%
+   against 25%. At push 600 its rush brought VIII back in 25 of 40 runs, against 0 of 40 without
+   blinders, and light finished at tick 47 instead of 111.
+2. **Strategy pays only when dark is strong.** At push 900, strategic dark stayed small, never woke
+   VIII and lasted to tick 321, against 33 when blinded. At push 600 it was contained at 4%.
+3. **Dark still cannot complete its hold on its own.** With light off it peaks at 95% and ends near
+   86%. Without turbulence it holds 100%.
+4. **Light's priority is not yet shown to help.** With ample help it made no difference. With
+   scarce help, tending first usually did worse than retaking first. At push 900, strength 50 and
+   4 kingdoms helped per tick, dark peaked at 49% against 20% (100 seeds). Damage keeps coming
+   from the dark kingdom next door, so tending alone treats the symptom.
+5. **Strength of help matters a great deal.** At push 600, raising each council member's help from
+   12 to 50 cut dark's peak from 46% to under 2%. An earlier note that help was not needed is
+   true only of who wins in the end.
 
 ## Results
 
 ### Light switched off
 
-| Dark | Light won | VIII returned | Peak dark ground | Dark ground at the end | Ticks of memory kept per dark kingdom |
+| Dark | Light won | VIII returned | Peak dark ground | Dark ground at the end | Median tick light finished |
 |---|---|---|---|---|---|
-| canon | 0/20 | 0/20 | 92% | 78% | 11 |
-| canon, without turbulence | 0/20 | 20/20 | 100% | 100% | 989 |
-| mirror of light | 0/20 | 20/20 | 100% | 100% | 991 |
+| canon: blinded | 0/40 | 0/40 | 95% | 86% | never |
+| no blinders | 0/40 | 0/40 | 92% | 79% | never |
+| strategic: learns where to strike | 0/40 | 0/40 | 52% | 40% | never |
+| canon, without turbulence | 0/40 | 40/40 | 100% | 100% | never |
+| mirror of light | 0/40 | 40/40 | 100% | 100% | never |
 
-### Light as in canon
+### Light as in canon, dark push 600
 
-| Dark | Light won | VIII returned | Peak dark ground | Dark ground at the end | Ticks of memory kept per dark kingdom |
+| Dark | Light won | VIII returned | Peak dark ground | Dark ground at the end | Median tick light finished |
 |---|---|---|---|---|---|
-| canon | 20/20 | 0/20 | 15% | 0% | 0 |
-| canon, without turbulence | 20/20 | 7/20 | 40% | 0% | 0 |
-| mirror of light | 20/20 | 18/20 | 51% | 0% | 0 |
+| canon: blinded | 40/40 | 25/40 | 46% | 0% | 47 |
+| no blinders | 40/40 | 0/40 | 12% | 0% | 111 |
+| strategic: learns where to strike | 40/40 | 0/40 | 4% | 0% | 88 |
+| canon, without turbulence | 40/40 | 40/40 | 52% | 0% | 41 |
+| mirror of light | 40/40 | 39/40 | 51% | 0% | 48 |
+
+### Light as in canon, dark push 900
+
+| Dark | Light won | VIII returned | Peak dark ground | Dark ground at the end | Median tick light finished |
+|---|---|---|---|---|---|
+| canon: blinded | 40/40 | 40/40 | 54% | 0% | 33 |
+| no blinders | 40/40 | 40/40 | 53% | 0% | 37 |
+| strategic: learns where to strike | 40/40 | 0/40 | 16% | 0% | 321 |
+| canon, without turbulence | 40/40 | 40/40 | 56% | 0% | 33 |
+| mirror of light | 40/40 | 40/40 | 54% | 0% | 35 |
 
 ### Light limited to 200 per kingdom per tick
 
-| Dark | Light won | VIII returned | Peak dark ground | Dark ground at the end | Ticks of memory kept per dark kingdom |
+| Dark | Light won | VIII returned | Peak dark ground | Dark ground at the end | Median tick light finished |
 |---|---|---|---|---|---|
-| canon | 20/20 | 0/20 | 15% | 0% | 0 |
-| canon, without turbulence | 7/20 | 7/20 | 40% | 2% | 2 |
-| mirror of light | 20/20 | 20/20 | 52% | 0% | 0 |
+| canon: blinded | 26/40 | 25/40 | 46% | 1% | 44 |
+| no blinders | 40/40 | 0/40 | 12% | 0% | 104 |
+| strategic: learns where to strike | 40/40 | 0/40 | 3% | 0% | 88 |
+| canon, without turbulence | 40/40 | 40/40 | 52% | 0% | 41 |
+| mirror of light | 40/40 | 40/40 | 51% | 0% | 48 |
 
-"Mirror of light" is a control, not canon. Its memory is shared and permanent, its pushes are
-coordinated, and it has no turbulence. It wakes VIII by taking more ground, which is why light
-still beats it when limited.
+"Mirror of light" and "strategic" are controls, not canon.
 
-## The rules behind it
+## Open gap
 
-| | Light | Dark |
-|---|---|---|
-| Memory | Shared by all, permanent | Local to ground it holds; lost when the ground is lost |
-| Force | Adds up | Carries random signs, so much of it cancels |
-| Force that cancels | None | Turns inward and tears at dark's own hold (turbulence) |
-| After IX arrives | Sweeps, with no chance involved | Bound: makes no move |
-
-Turbulence is exactly the force that cancelled, so it adds no new tuned number.
-
-## Corrections to the first version
-
-The first audit blamed the canon for a siege at dark's source. That was wrong. The errors were in
-the code, and its conclusions are withdrawn:
-
-1. Judgment had no effect. Now it is what allows IX to come.
-2. IX waited for dark's effects to vanish. Now IX binds V and VI, and the effects are swept away.
-3. VIII returned alone. Now VIII and IX come together. If dark holds no kingdom after judgment,
-   IX comes without waiting for VIII.
-4. Dark's memory was a copy of light's. Now it is its own kind.
+With light limited to 200, canon dark was unfinished in 14 of 40 runs. Dark held a little ground:
+too little to bring VIII back at 50%, and too much for IX to come without VIII. Light's limit is
+not canon, but the gap between those two triggers is real.
 
 ## What this does not show
 
-- **Light's win is now partly canon by design.** Once IX arrives, dark is bound and the end is
-  certain. What can still fail is IX arriving.
-- **It can fail.** In 150 random runs with light limited and turbulence on, 3 had not finished by
-  tick 4,000. In all 3, VIII was set to return only above 94% dark ground, so IX never came.
-- At the default push of 600, canon dark peaks near 15% and VIII does not need to return. At 900
-  it returned in 20 of 20 runs.
+- Once IX arrives, the end is certain by canon rule. That part is not evidence for itself.
+- `council_reach` (16 kingdoms per tick) and the strength of help are hand-picked dials.
 - These are results about the model, not about the world.
 
-Saved runs in `docs/runs/`: `no_light_turbulence`, `no_light_calm` and `canon` (push 900).
+Saved runs in `docs/runs/`: `no_light`, `blinded` and `strategic` (both at push 900).

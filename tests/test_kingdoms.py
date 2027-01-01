@@ -132,7 +132,30 @@ def test_eight_and_nine_come_together():
 
 
 def test_explain_reads_an_unfinished_run():
-    world = World(Dials(no_finality=1, light_limit=500)).run(600)
+    world = World(Dials(no_finality=1, light_limit=200)).run(400)
     why = explain(world.ledger)
     assert world.finished is None and world.origin in why["still_dark"]
     assert audit(world.ledger) == [] and replay(world.ledger)
+
+
+def test_blinders_cost_dark_the_war():
+    """Blinded dark moves faster with no light, yet against light it ends sooner."""
+    def half_taken(blinders):
+        runs = [World(Dials(**NO_LIGHT, blinders=blinders, seed=s)).run(60).history for s in range(20)]
+        return sum(next(x["tick"] for x in h if x["ground"] >= 50) for h in runs)
+
+    assert half_taken(100) < half_taken(0)
+    seeds = range(10)
+    blinded = sum(World(Dials(seed=s, spread=900)).run().finished for s in seeds)
+    strategic = sum(World(Dials(seed=s, spread=900, blinders=0, dark_aim=100)).run().finished for s in seeds)
+    assert blinded * 3 < strategic
+
+
+def test_council_tends_its_own_first():
+    world = World(Dials(council_reach=1, blinders=0))
+    near, far = world.roads[world.seat][:2]
+    world.k[near].dark, world.k[far].dark = 900, 60
+    reached = world.reached_from_seat()
+    assert world._council(reached) == {far}
+    world.d = Dials(council_reach=1, light_expands=1)
+    assert world._council(reached) == {near}
