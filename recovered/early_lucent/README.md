@@ -9,6 +9,7 @@ when they were filed.
 | `proof_system_v4.py` | v4.0 proof system, the program the report below describes |
 | `proof_system_v4_report.txt` | A v4.0 report, dated December 2024. Neither program produces it |
 | `resurrection_engine.py` | `M15Manifold` and `ResurrectionEngine`. A complete, simpler version of the damaged `ltos_christos_quantum_kernel.py`. Needs NumPy |
+| `M15ManifoldVisualizer.jsx` | React page with charts and dials for the resurrection engine. Needs React, recharts and Tailwind |
 | `LucentApp.jsx` | React app for browsing the 144 operators. Needs React, lucide-react and Tailwind |
 | `iron_symmetry_prompt.md` | v3.1 oracle prompt |
 
@@ -51,3 +52,16 @@ Checked by running it and by testing every combination of houses:
   replaces the state with the Omega state.
 - In `LucentApp.jsx`, "Verify" marks any conjecture verified after a delay, and
   "Run Analysis" picks a random sentence.
+
+## What `M15ManifoldVisualizer.jsx` does
+
+Its simulation code was run 2,000 times at each of the 20 covenant settings, in
+15 dimensions, with up to 100 steps and a target fidelity of 0.99. The page
+itself was not run.
+
+- Every run reached Omega, and fidelity never fell between steps.
+- The covenant constant sets the speed. Average steps: 25.2 at 0.1, 4.0 at 0.5,
+  1.0 at 1.0, 2.8 at 1.5 and 23.6 at 2.0.
+- Each step moves the state part of the way to a fixed target, then rescales it
+  to length 1. This is ordinary arithmetic, not a quantum computation.
+- It always succeeds because nothing pushes back and the target is built in.
