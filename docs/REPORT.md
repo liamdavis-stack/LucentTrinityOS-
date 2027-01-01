@@ -79,7 +79,7 @@ promoted operator is available there at once.
 
 ## 4. Evidence
 
-- 76 tests pass. Without NumPy and Qiskit, as in iSH, 69 pass and the 2 files
+- 77 tests pass. Without NumPy and Qiskit, as in iSH, 70 pass and the 2 files
   that need Qiskit are skipped. That was checked on Python 3.9, 3.11 and 3.13.
 - With enforcement deliberately switched off, 4 tests fail, as they should.
 - 200 random circuits (2,400 gates) gave exactly the same states as the original
@@ -102,10 +102,7 @@ Not tested: iSH itself, and the Lean and Coq files.
    axiom. Claims that rest on them are not proven.
 4. **Two copies of the project.** The old LucentGhost repository is unchanged.
    Archive it, so that changes go to one place.
-5. **The map list resets.** `lucentghost.py` refills the `maps` table from its
-   built-in list at every start, so maps added to the database are lost. Saved
-   runs and receipts are kept.
-6. **Lucent-C stops on an unknown format.** For example, `:out bad`.
+5. **Lucent-C stops on an unknown format.** For example, `:out bad`.
 
 ## 6. Suggested order
 

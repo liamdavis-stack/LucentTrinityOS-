@@ -1,5 +1,6 @@
 import json
 import shutil
+import sqlite3
 import subprocess
 import sys
 
@@ -119,3 +120,23 @@ def test_lucentc_runs_7vel(root):
     done = _run(root, "bin/lucentc", "7vel likely strong evidence\n:exit\n")
     assert done.returncode == 0, done.stderr
     assert "verdict: LIKELY (5)" in done.stdout and "reason : strong evidence" in done.stdout
+
+
+def test_map_list_survives_restarts(root):
+    def maps(sql="SELECT wad_name FROM maps"):
+        conn = sqlite3.connect(root / "lucentghost" / "lucentghost.db")
+        with conn:
+            rows = conn.execute(sql).fetchall()
+        conn.close()
+        return rows
+    assert _run(root, "lucentghost.py", "0\n").returncode == 0
+    assert len(maps()) == 14
+    maps("DELETE FROM maps WHERE wad_name = 'Valiant'")
+    maps("INSERT INTO maps (wad_name, map_code, map_name, est_min, difficulty, secrets, blind_friendly)"
+         " VALUES ('My WAD', 'MAP01', 'Mine', 5, 1, 1, 1)")
+    done = _run(root, "lucentghost_v0_2.py", "3\n0\n")
+    assert done.returncode == 0, done.stderr
+    assert "My WAD" in done.stdout and "Valiant" not in done.stdout
+    maps("DELETE FROM maps")
+    assert _run(root, "lucentghost.py", "0\n").returncode == 0
+    assert maps() == []
