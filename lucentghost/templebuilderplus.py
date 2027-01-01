@@ -2,6 +2,7 @@
 import random
 import json
 from datetime import datetime
+from pathlib import Path
 from collections import Counter
 
 ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -285,7 +286,8 @@ def print_record(record):
     print()
 def save_record(record):
     ts = int(datetime.utcnow().timestamp())
-    out = f"/root/lucentghost/saves/templebuilderplus_{ts}.json"
+    out = Path(__file__).resolve().parent / "saves" / f"templebuilderplus_{ts}.json"
+    out.parent.mkdir(exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
         json.dump(record, f, indent=2)
     print("saved:", out)

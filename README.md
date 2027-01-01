@@ -147,6 +147,7 @@ axiom               Axiom injection engine (./axiom --help)
 axioms/             Axiom canon and receipts
 dashboard/          Dashboard interface layer
 docs/operators/     Operator catalog and reference
+lucentghost/        LucentGhost runtime and modules (formerly its own repository)
 formal/             Formal logic and proof artifacts
 src/                Primary source modules
 tests/validation/   Validation test suite

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import json
 from datetime import datetime
+from pathlib import Path
 
 from lucent_operators import (
     canonical_basis,
@@ -106,7 +107,8 @@ def print_space_report(payload):
     print()
 def save_receipt(payload):
     ts = payload["timestamp"]
-    out = f"/root/lucentghost/receipts/hillgenpro_{ts}.json"
+    out = Path(__file__).resolve().parent / "receipts" / f"hillgenpro_{ts}.json"
+    out.parent.mkdir(exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
         json.dump(payload, f, indent=2)
     print("saved receipt:", out)
