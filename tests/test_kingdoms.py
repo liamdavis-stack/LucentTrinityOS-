@@ -18,16 +18,19 @@ def test_hostile_in_canon_runs_end_in_light_within_the_bound():
         assert audit(world.ledger) == [], dials
 
 
-def test_the_model_can_lose_without_memory():
-    """If this ever fails, light's win has been hard-coded."""
-    world = World(Dials(memory_gain=0)).run(1500)
-    assert world.finished is None and world.dark_ground > 90
+def test_the_model_can_fail():
+    """If these ever finish, light's win has been hard-coded."""
+    weak = World(Dials(memory_gain=0, no_finality=1)).run(1500)
+    assert weak.finished is None
+    # Canon rules, but light nearly powerless and VIII set never to return in time.
+    stuck = World(Dials(light_limit=1, return_percent=100)).run(1500)
+    assert stuck.finished is None and stuck.dark_ground > 50
 
 
 def test_order_of_events():
-    world = World(Dials(spread=900)).run()
+    world = World(Dials(return_percent=10)).run()
     events = [r["event"] for r in world.ledger.receipts]
-    order = ["eight_yields", "judgment", "eight_returns", "effects_eliminated", "approval", "eliminated", "finality"]
+    order = ["eight_yields", "judgment", "eight_returns", "nine_arrives", "effects_eliminated", "approval", "eliminated", "finality"]
     positions = [events.index(e) for e in order]
     assert positions == sorted(positions)
     assert world.eliminated == {"V", "VI"}
@@ -63,8 +66,8 @@ def test_total_dark_is_unreachable():
 def test_audit_catches_a_forged_history():
     """Rewrite one result and rebuild every hash: the arithmetic still gives it away."""
     receipts = copy.deepcopy(World(Dials(width=4, height=4)).run().ledger.receipts)
-    target = next(r for r in receipts if r["event"] == "light" and any(c[4] for c in r["data"]["changes"]))
-    next(c for c in target["data"]["changes"] if c[4])[4] = 0
+    target = next(r for r in receipts if r["event"] == "light" and any(c[-1] for c in r["data"]["changes"]))
+    next(c for c in target["data"]["changes"] if c[-1])[-1] = 0
     forged = Ledger()
     for r in receipts:
         forged.write(r["event"], **r["data"])
@@ -92,18 +95,44 @@ def test_replay_catches_a_history_that_adds_up_but_never_happened():
 
 
 def test_unlimited_light_wins_however_fast_dark_learns():
-    dials = Dials(width=4, height=4, dark_memory=5000, dark_aim=100, dark_unity=100)
+    dials = Dials(width=4, height=4, dark_memory=5000, dark_aim=100, dark_unity=100, mirror_memory=1)
     world = World(dials).run()
     assert world.finished is not None and world.finished <= dials.tick_bound
 
 
-def test_limited_light_is_held_at_the_source_until_eight_returns():
-    learning = {"light_limit": 500, "dark_memory": 50, "dark_aim": 100}
-    held = World(Dials(**learning)).run(800)
-    why = explain(held.ledger)
-    assert held.finished is None and held.returned is None
-    assert list(why["still_dark"]) == [held.origin]
-    push, answer = why["at_end"]
-    assert push > answer == 500
-    assert audit(held.ledger) == [] and replay(held.ledger)
-    assert World(Dials(**learning, return_percent=10)).run(800).finished is not None
+NO_LIGHT = {"memory_gain": 0, "restoration": 0, "help_strength": 0, "no_finality": 1,
+            "eight_reserve": 1, "return_percent": 100}
+
+
+def test_turbulence_stops_dark_even_with_no_light():
+    """Dark holds ground, but cannot complete its hold by its own means."""
+    torn, calm = (World(Dials(**NO_LIGHT, turbulence=t)).run(600) for t in (100, 0))
+    assert calm.dark_ground == 100
+    late = [h["ground"] for h in torn.history[-200:]]
+    assert max(late) < 100 and min(late) > 20
+    assert sum(k.lessons for k in torn.k.values()) < sum(k.lessons for k in calm.k.values()) / 20
+
+
+def test_dark_learns_only_in_ground_it_holds():
+    world = World(Dials(**NO_LIGHT)).run(100)
+    assert any(k.lessons >= 1000 for k in world.k.values())
+    assert all(k.lessons == 0 for k in world.k.values() if k.dark == 0)
+
+
+def test_dark_is_bound_once_nine_arrives():
+    receipts = World(Dials()).run().ledger.receipts
+    events = [r["event"] for r in receipts]
+    arrival = events.index("nine_arrives")
+    assert events.index("judgment") < arrival and "dark" not in events[arrival:]
+
+
+def test_eight_and_nine_come_together():
+    world = World(Dials(return_percent=10)).run()
+    assert world.returned == world.arrived
+
+
+def test_explain_reads_an_unfinished_run():
+    world = World(Dials(no_finality=1, light_limit=500)).run(600)
+    why = explain(world.ledger)
+    assert world.finished is None and world.origin in why["still_dark"]
+    assert audit(world.ledger) == [] and replay(world.ledger)

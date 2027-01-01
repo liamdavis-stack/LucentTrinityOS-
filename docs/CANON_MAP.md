@@ -19,7 +19,9 @@ If this code and the I-IX canon disagree, the canon wins and the code is wrong.
 | Memory and momentum | Light's answer grows with `memory` |
 | Righteousness: bell curve, 80/20, never lost | Lognormal, sigma 1.6832; dark is capped at 999 of 1000 |
 | VIII resists, yields, triggers judgment, returns | `_eight` |
-| IX removes the effects, then V and VI, never VIII | `_nine`, `eliminate` |
+| IX binds dark, the effects are swept away, then V and VI go; never VIII | `_nine`, `eliminate` |
+| Dark's memory is a different kind from light's | `Kingdom.lessons`: local, and lost with the ground |
+| Turbulence: dark holds ground but its chaos corrodes it | Cancelled force in `_dark_phase` tears at dark's hold |
 | Gas, liquid, solid | Ground that stays fully light resists corrosion better |
 | Holography | `World.tile` |
 | Illusion: dark claims more than it takes | `claimed` and `true` in each dark receipt |
@@ -30,8 +32,8 @@ If this code and the I-IX canon disagree, the canon wins and the code is wrong.
 2. **VIII starts on.** The later idea that VIII is forged from a besieged kingdom conflicts with
    the canon, so the canon wins. The seat kingdom draws dark's fire instead.
 3. **VIII returns at 50% dark ground.** The threshold was left open. Below it, VIII stays off
-   but preserved. This choice decides the outcome when light is limited: see
-   `DARK_MEMORY_AUDIT.md`.
+   but preserved. If it is set very high and light is weak, IX may never come.
+   If dark holds no kingdom after judgment, IX comes without VIII.
 4. **II, III and IV share one job:** sending help with I. The canon does not separate their roles.
 5. **The council for IX** is I-IV and VII, and all five must approve.
 6. **Obstruction** is cleared from the edge inward. Clearing it first is not a separate priority.

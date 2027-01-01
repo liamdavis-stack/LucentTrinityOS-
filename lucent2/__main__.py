@@ -43,7 +43,8 @@ def random_dials(rng):
                  spread=rng.choice((1, 50, 200, 600, 1000, 1500)), leap_percent=rng.randint(0, 100),
                  restoration=rng.choice((0, 0, 6)), memory_gain=rng.choice((1, 1, 3)),
                  help_strength=rng.choice((0, 0, 12)), eight_reserve=rng.choice((1, 500, 3000)),
-                 return_percent=rng.randint(0, 100), settle=rng.randint(1, 5), population=10)
+                 return_percent=rng.randint(0, 100),
+                 dark_memory=rng.choice((0, 100, 400, 2000)), turbulence=rng.choice((0, 50, 100)), settle=rng.randint(1, 5), population=10)
 
 
 def falsify(args, _dials):
@@ -58,7 +59,7 @@ def falsify(args, _dials):
             return 1
         latest = max(latest, world.finished / dials.tick_bound)
     print(f"{args.runs} hostile runs, no counterexample. Slowest used {latest:.0%} of its proved bound.")
-    for name, change in (("no memory", {"memory_gain": 0}),
+    for name, change in (("no memory and no finality", {"memory_gain": 0, "no_finality": 1}),
                          ("no council or neighbour help", {"help_strength": 0})):
         worlds = [World(replace(Dials(), seed=s, **change)).run(2000) for s in range(10)]
         print(f"control, {name}: light finished {sum(w.finished is not None for w in worlds)} of 10")
@@ -73,18 +74,17 @@ def check(args, _dials):
     return bool(problems)
 
 
-LEARNING = (
-    ("nothing", {}),
-    ("to push harder", {"dark_memory": 50}),
-    ("to push harder, 8x faster", {"dark_memory": 400}),
-    ("where to strike", {"dark_aim": 100}),
-    ("to coordinate (outside canon)", {"dark_unity": 100}),
-    ("all three", {"dark_memory": 50, "dark_aim": 100, "dark_unity": 100}),
+DARKS = (
+    ("canon", {}),
+    ("canon, without turbulence", {"turbulence": 0}),
+    ("mirror of light", {"turbulence": 0, "mirror_memory": 1, "dark_unity": 100}),
 )
+NO_LIGHT = {"memory_gain": 0, "restoration": 0, "help_strength": 0, "no_finality": 1,
+            "eight_reserve": 1, "return_percent": 100}
 SETTINGS = (
-    ("Light unlimited", {}),
-    ("Light limited to 500", {"light_limit": 500}),
-    ("Light limited to 500, VIII returns at 10%", {"light_limit": 500, "return_percent": 10}),
+    ("Light switched off", NO_LIGHT),
+    ("Light as in canon", {}),
+    ("Light limited to 200 per kingdom per tick", {"light_limit": 200}),
 )
 
 
@@ -92,21 +92,25 @@ def _duel_run(job):
     seed, ticks, change = job
     world = World(Dials(seed=seed, **change)).run(ticks)
     assert not audit(world.ledger)
-    return world.finished, world.returned is not None, max(h["ground"] for h in world.history)
+    tail = world.history[-100:]
+    held = [k.lessons / 1000 for k in world.k.values() if k.is_dark]
+    return {"won": world.finished is not None, "back": world.returned is not None,
+            "peak": max(h["ground"] for h in world.history),
+            "end": sum(h["ground"] for h in tail) / len(tail) if not world.finished else 0,
+            "memory": sum(held) / len(held) if held else 0}
 
 
 def duel(args, _dials):
-    """Let dark learn, and print the results as Markdown tables."""
+    """Compare canon dark with a dark that mirrors light. Prints Markdown."""
     with Pool() as pool:
         for title, setting in SETTINGS:
-            print(f"### {title}\n\n| Dark learns | Light won | VIII returned | Won, VIII back | "
-                  "Won, VIII not back | Mean peak dark ground |\n|---|---|---|---|---|---|")
-            for label, learning in LEARNING:
-                rows = pool.map(_duel_run, [(s, args.ticks, {**setting, **learning}) for s in range(args.runs)])
-                back, away = [r for r in rows if r[1]], [r for r in rows if not r[1]]
-                wins = [sum(r[0] is not None for r in group) for group in (rows, back, away)]
-                print(f"| {label} | {wins[0]}/{len(rows)} | {len(back)} | {wins[1]}/{len(back)} | "
-                      f"{wins[2]}/{len(away)} | {sum(r[2] for r in rows) / len(rows):.0f}% |", flush=True)
+            print(f"### {title}\n\n| Dark | Light won | VIII returned | Peak dark ground | "
+                  "Dark ground at the end | Ticks of memory kept per dark kingdom |\n|---|---|---|---|---|---|")
+            for label, dark in DARKS:
+                rows = pool.map(_duel_run, [(s, args.ticks, {**setting, **dark}) for s in range(args.runs)])
+                n, mean = len(rows), lambda key: sum(r[key] for r in rows) / len(rows)
+                print(f"| {label} | {sum(r['won'] for r in rows)}/{n} | {sum(r['back'] for r in rows)}/{n} | "
+                      f"{mean('peak'):.0f}% | {mean('end'):.0f}% | {mean('memory'):.0f} |", flush=True)
             print()
 
 
@@ -173,7 +177,7 @@ def main():
     p = sub.add_parser("explain", help="say why a saved run ended as it did")
     p.add_argument("file")
     p.set_defaults(fn=why)
-    p = sub.add_parser("duel", help="let dark learn and compare")
+    p = sub.add_parser("duel", help="compare canon dark with a mirror of light")
     p.add_argument("--runs", type=int, default=20)
     p.add_argument("--ticks", type=int, default=1500)
     p.set_defaults(fn=duel)

@@ -2,6 +2,9 @@
 
      dark (n+1) = min M (dark n + hit n) - answer n      (never below 0)
 
+   "answer" is everything that removes dark: light's restoration plus turbulence.
+   After IX binds dark, hit is 0, so any answer of 1 or more is enough.
+
    M is the most dark a kingdom can hold. Nothing is assumed about the hits
    except an upper bound, so dark may play as cleverly as it likes. *)
 

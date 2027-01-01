@@ -1,96 +1,77 @@
-# Audit: what happens when dark learns too
+# Audit: dark's memory and the asymmetry axiom
 
-20 seeds per row, 1,500 ticks at most, 8x8 map, starting push 600. Every run's receipts
-passed the arithmetic audit. Repeat it with `python3 -m lucent2 duel`.
+20 seeds per row, 1,000 ticks at most. Receipts passed the arithmetic audit in every run.
+Repeat with `python3 -m lucent2 duel`.
 
 ## Finding
 
-1. **With unlimited light, dark's learning never matters.** This is because of a rule, not a
-   contest. A kingdom holds 1,000 units, light moves last in each tick, and light's memory has
-   no ceiling. Once light can refill a whole kingdom in one tick, a push of any size is erased.
-2. **With limited light, dark cannot take the map but can hold its source.** In the saved losing
-   run, every other kingdom is clear at the end and the source is not.
-3. **VIII's return breaks the siege.** It halves dark's push. At a limit of 500, light never
-   won a run without it.
-4. **VIII is not enough if dark's strength grows much faster than light can answer.** At the
-   fastest learning rate light won 0 of 20, even with VIII back.
+**With no light at all, canon dark still cannot complete its hold on the map.** It spreads to
+about 92% of kingdoms, then its own chaos keeps tearing ground loose. Without turbulence it
+takes 100% and keeps it. So dark's limit comes from its own nature, not from light's strength.
+
+Turbulence also destroys dark's memory. Dark kept about 11 ticks of learning per kingdom, against
+about 990 without turbulence. Both learned at the same rate. Only one could keep it.
 
 ## Results
 
-### Light unlimited
+### Light switched off
 
-| Dark learns | Light won | VIII returned | Won, VIII back | Won, VIII not back | Mean peak dark ground |
+| Dark | Light won | VIII returned | Peak dark ground | Dark ground at the end | Ticks of memory kept per dark kingdom |
 |---|---|---|---|---|---|
-| nothing | 20/20 | 4 | 4/4 | 16/16 | 39% |
-| to push harder | 20/20 | 6 | 6/6 | 14/14 | 42% |
-| to push harder, 8x faster | 20/20 | 19 | 19/19 | 1/1 | 53% |
-| where to strike | 20/20 | 0 | 0/0 | 20/20 | 15% |
-| to coordinate (outside canon) | 20/20 | 20 | 20/20 | 0/0 | 52% |
-| all three | 20/20 | 0 | 0/0 | 20/20 | 24% |
+| canon | 0/20 | 0/20 | 92% | 78% | 11 |
+| canon, without turbulence | 0/20 | 20/20 | 100% | 100% | 989 |
+| mirror of light | 0/20 | 20/20 | 100% | 100% | 991 |
 
-### Light limited to 500
+### Light as in canon
 
-| Dark learns | Light won | VIII returned | Won, VIII back | Won, VIII not back | Mean peak dark ground |
+| Dark | Light won | VIII returned | Peak dark ground | Dark ground at the end | Ticks of memory kept per dark kingdom |
 |---|---|---|---|---|---|
-| nothing | 4/20 | 4 | 4/4 | 0/16 | 39% |
-| to push harder | 6/20 | 6 | 6/6 | 0/14 | 42% |
-| to push harder, 8x faster | 0/20 | 19 | 0/19 | 0/1 | 53% |
-| where to strike | 0/20 | 0 | 0/0 | 0/20 | 15% |
-| to coordinate (outside canon) | 20/20 | 20 | 20/20 | 0/0 | 52% |
-| all three | 0/20 | 0 | 0/0 | 0/20 | 24% |
+| canon | 20/20 | 0/20 | 15% | 0% | 0 |
+| canon, without turbulence | 20/20 | 7/20 | 40% | 0% | 0 |
+| mirror of light | 20/20 | 18/20 | 51% | 0% | 0 |
 
-### Light limited to 500, VIII returns at 10%
+### Light limited to 200 per kingdom per tick
 
-| Dark learns | Light won | VIII returned | Won, VIII back | Won, VIII not back | Mean peak dark ground |
+| Dark | Light won | VIII returned | Peak dark ground | Dark ground at the end | Ticks of memory kept per dark kingdom |
 |---|---|---|---|---|---|
-| nothing | 20/20 | 20 | 20/20 | 0/0 | 12% |
-| to push harder | 20/20 | 20 | 20/20 | 0/0 | 12% |
-| to push harder, 8x faster | 0/20 | 20 | 0/20 | 0/0 | 14% |
-| where to strike | 18/20 | 18 | 18/18 | 0/2 | 11% |
-| to coordinate (outside canon) | 20/20 | 20 | 20/20 | 0/0 | 14% |
-| all three | 20/20 | 20 | 20/20 | 0/0 | 13% |
+| canon | 20/20 | 0/20 | 15% | 0% | 0 |
+| canon, without turbulence | 7/20 | 7/20 | 40% | 2% | 2 |
+| mirror of light | 20/20 | 20/20 | 52% | 0% | 0 |
 
-With no dark learning and VIII returning at 10%, light won 0 of 20 at limits of 100, 200 and
-300, and 20 of 20 at 400. The source pushes 600, which VIII halves to 300. So light has to
-out-push half the source.
+"Mirror of light" is a control, not canon. Its memory is shared and permanent, its pushes are
+coordinated, and it has no turbulence. It wakes VIII by taking more ground, which is why light
+still beats it when limited.
 
-## Why the source holds out
+## The rules behind it
 
-The rules form a circle. IX acts only after dark's effects are gone. The source keeps making
-effects until IX removes V. If light cannot out-push the source, IX never gets its opening.
-
-VIII would break the circle, but it returns only when dark holds 50% of the map. The source is
-one kingdom, so a long siege never triggers it. This is also why dark does better by learning
-where to strike: it takes less ground, so it never wakes VIII. Coordinating backfires for the
-same reason. It takes more ground, and VIII comes back.
-
-## Evidence from two runs
-
-Same seed, same learning, same limit on light. Only VIII's return threshold differs.
-
-| | `runs/held.jsonl` | `runs/won.jsonl` |
+| | Light | Dark |
 |---|---|---|
-| VIII returns at | 50% dark ground | 10% dark ground |
-| VIII returned | never | tick 30 |
-| Dark's peak | 27% | 11% |
-| Result | source still dark at tick 800: push 849, answer 500 | light finished at tick 330 |
+| Memory | Shared by all, permanent | Local to ground it holds; lost when the ground is lost |
+| Force | Adds up | Carries random signs, so much of it cancels |
+| Force that cancels | None | Turns inward and tears at dark's own hold (turbulence) |
+| After IX arrives | Sweeps, with no chance involved | Bound: makes no move |
 
-```sh
-python3 -m lucent2 explain docs/runs/held.jsonl
-python3 -m lucent2 audit docs/runs/held.jsonl
-```
+Turbulence is exactly the force that cancelled, so it adds no new tuned number.
 
-Push and answer are averages over the last 50 ticks, before the 1,000-unit cap is applied.
+## Corrections to the first version
 
-## What is proved
+The first audit blamed the canon for a siege at dark's source. That was wrong. The errors were in
+the code, and its conclusions are withdrawn:
 
-In `proofs/Elimination.v`, for the rule of one kingdom:
+1. Judgment had no effect. Now it is what allows IX to come.
+2. IX waited for dark's effects to vanish. Now IX binds V and VI, and the effects are swept away.
+3. VIII returned alone. Now VIII and IX come together. If dark holds no kingdom after judgment,
+   IX comes without waiting for VIII.
+4. Dark's memory was a copy of light's. Now it is its own kind.
 
-- `full_answer_wins`: once light can refill a kingdom in one tick, no push survives the tick
-- `siege_never_ends`: if light is limited and always out-pushed, that kingdom never clears
+## What this does not show
 
-## Limits
+- **Light's win is now partly canon by design.** Once IX arrives, dark is bound and the end is
+  certain. What can still fail is IX arriving.
+- **It can fail.** In 150 random runs with light limited and turbulence on, 3 had not finished by
+  tick 4,000. In all 3, VIII was set to return only above 94% dark ground, so IX never came.
+- At the default push of 600, canon dark peaks near 15% and VIII does not need to return. At 900
+  it returned in 20 of 20 runs.
+- These are results about the model, not about the world.
 
-- These results are about this model and these dials, not real adversaries.
-- Dark's learning is simple: steady growth, and a running score for each target.
-- Dark learning was tested as an experiment. It is off by default and is not canon.
+Saved runs in `docs/runs/`: `no_light_turbulence`, `no_light_calm` and `canon` (push 900).

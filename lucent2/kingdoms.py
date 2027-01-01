@@ -34,18 +34,21 @@ class Dials:
     return_percent: int = 50   # dark ground at which VIII returns
     settle: int = 3            # clear ticks required before the final verdict
     population: int = 100
-    # Experiment: dark learns too. All off in canon.
-    dark_memory: int = 0       # strength gained per 100 ticks, per push
+    dark_memory: int = 100     # dark's learning rate; 100 is the same rate as light's default
+    turbulence: int = 100      # percent of dark's cancelled force that turns on dark itself
+    # Controls. Each one removes part of the canon, to show what that part does.
+    mirror_memory: int = 0     # 1: dark's memory is shared and permanent, like light's
+    dark_unity: int = 0        # percent of dark pushes that land in phase (coordination)
     dark_aim: int = 0          # percent of pushes sent where pushing has worked best
-    dark_unity: int = 0        # percent of pushes that land in phase (coordination)
+    no_finality: int = 0       # 1: judgment does not bind and IX only waits
     light_limit: int = 0       # most light can restore per kingdom per tick (0 = no limit)
-    dark_limit: int = 0        # the same limit for dark
 
     def __post_init__(self):
         low = min(self.width, self.height, self.spread, self.eight_reserve, self.settle, self.population)
         if low < 1 or min(self.restoration, self.memory_gain, self.help_strength) < 0:
             raise ValueError("dial out of range")
-        if min(self.dark_memory, self.light_limit, self.dark_limit) < 0:
+        if min(self.dark_memory, self.light_limit, self.mirror_memory, self.no_finality,
+               self.turbulence) < 0:
             raise ValueError("dial out of range")
         if any(not 0 <= p <= 100 for p in (self.leap_percent, self.return_percent,
                                            self.dark_aim, self.dark_unity)):
@@ -53,9 +56,9 @@ class Dials:
 
     @property
     def in_canon(self):
-        """Light has memory; dark neither learns nor coordinates."""
-        return self.memory_gain >= 1 and not (self.dark_memory or self.dark_aim or self.dark_unity
-                                             or self.light_limit or self.dark_limit)
+        """Light has unlimited memory and no control is switched on."""
+        return self.memory_gain >= 1 and not (self.mirror_memory or self.dark_unity or self.dark_aim
+                                             or self.no_finality or self.light_limit)
 
     @property
     def tick_bound(self):
@@ -67,7 +70,7 @@ class Dials:
         """
         if not self.memory_gain or self.light_limit:
             return None
-        return max(math.ceil(MAX_DARK / self.memory_gain), self.eight_reserve) + self.settle + 2
+        return max(math.ceil(MAX_DARK / self.memory_gain), self.eight_reserve) + 2 * self.settle + 3
 
 
 @dataclass
@@ -75,6 +78,7 @@ class Kingdom:
     dark: int = 0
     calm: int = 0          # ticks in a row fully light
     righteousness: float = 1.0
+    lessons: int = 0       # dark's memory, in 1/1000 ticks: lives only in ground dark holds
 
     @property
     def light(self):
@@ -96,9 +100,9 @@ class World:
         self.ledger = Ledger()
         self.on = {name: n.starts_on for name, n in CANON.items()}
         self.eliminated = set()
-        self.tick_no = self.memory = self.clear_ticks = 0
+        self.tick_no = self.memory = self.clear_ticks = self.contained_ticks = 0
         self.reserve = dials.eight_reserve
-        self.watershed = self.returned = self.finished = None
+        self.watershed = self.returned = self.arrived = self.finished = None
         self.history = []
         self.worked = {}  # dark's memory of what each target yielded
         self.cells = [(x, y) for y in range(dials.height) for x in range(dials.width)]
@@ -164,20 +168,25 @@ class World:
         if self.finished is not None:
             return
         self.tick_no += 1
-        pushed = self._dark_phase()
-        self._light_phase(pushed)
+        # Once IX has come, dark is bound: it makes no further move.
+        pushed = ({}, {}) if self.arrived else self._dark_phase()
+        self._light_phase(*pushed)
         self._eight()
         self._nine()
         self.history.append({"tick": self.tick_no, "dark": self.dark_percent, "ground": self.dark_ground})
 
+    def _push(self, c):
+        """Dark's full-strength push from a kingdom, including what it learned there."""
+        lessons = 1000 * self.tick_no if self.d.mirror_memory else self.k[c].lessons
+        return self.d.spread + self.d.dark_memory * lessons // 100_000
+
     def _dark_phase(self):
-        """V and VI push. Returns the true corrosion of each kingdom."""
+        """V and VI push. Returns each kingdom's true corrosion and its turbulence."""
         rng, d, pushes, leaps = self.rng, self.d, {}, 0
         # The source: V emits at its origin until V itself is eliminated.
-        spread = d.spread + d.dark_memory * self.tick_no // 100
-        pushes[self.origin] = [Vector("V", self.origin, self.origin, spread)]
+        pushes[self.origin] = [Vector("V", self.origin, self.origin, self._push(self.origin))]
         for c in self.cells:
-            strength = spread * self.k[c].dark // VOLUME
+            strength = self._push(c) * self.k[c].dark // VOLUME
             if not strength:
                 continue
             if rng.randrange(100) < d.leap_percent:
@@ -193,22 +202,26 @@ class World:
                     target = rng.choice(options + [near])
             phase = 1 if d.dark_unity and rng.randrange(100) < d.dark_unity else rng.choice((1, -1))
             pushes.setdefault(target, []).append(Vector("VI", c, target, strength, phase))
-        corrosion, claimed = {}, 0
+        corrosion, chaos, claimed = {}, {}, 0
         for c, vectors in pushes.items():
-            claimed += sum(v.magnitude for v in vectors)
-            net = combine(vectors) * self.k[c].matter[2] // 100
+            gross, net = sum(v.magnitude for v in vectors), combine(vectors)
+            claimed += gross
+            # Turbulence: pushes that cancel do not vanish. They tear at dark's own hold.
+            chaos[c] = (gross - net) * d.turbulence // 100
+            net = net * self.k[c].matter[2] // 100
             if self.on["VIII"]:
                 net -= net // 2
-            corrosion[c] = min(net, d.dark_limit) if d.dark_limit else net
+            corrosion[c] = net
         if self.on["VIII"] and self.returned is None:
             self.reserve -= max(1, sum(corrosion.values()))
         # Light remembers: one lesson per tick of dark action, plus one per leap.
         self.memory += 1 + leaps
         self.ledger.write("dark", tick=self.tick_no, claimed=claimed, true=sum(corrosion.values()),
-                          leaps=leaps, memory=self.memory)
-        return corrosion
+                          turbulence=sum(chaos.values()),
+                          leaps=leaps, memory=self.memory, dark_lessons=sum(k.lessons for k in self.k.values()) // 1000)
+        return corrosion, chaos
 
-    def _light_phase(self, corrosion):
+    def _light_phase(self, corrosion, chaos):
         d, before = self.d, {c: k.dark for c, k in self.k.items()}
         reached = self.reached_from_seat()
         answers = {}
@@ -223,29 +236,44 @@ class World:
             answers[c] = min(combine(vectors), d.light_limit) if d.light_limit else combine(vectors)
         changes = []
         for c in self.cells:
-            k, hit = self.k[c], corrosion.get(c, 0)
-            k.dark = max(0, min(MAX_DARK, before[c] + hit) - answers[c])
+            k, hit, torn = self.k[c], corrosion.get(c, 0), chaos.get(c, 0)
+            k.dark = max(0, min(MAX_DARK, before[c] + hit) - torn - answers[c])
+            # Dark keeps a lesson only in the share of its ground that it keeps.
+            peak = min(MAX_DARK, before[c] + hit)
+            k.lessons = (k.lessons + 1000) * k.dark // peak if peak else 0
             k.calm = k.calm + 1 if k.dark == 0 else 0
             if d.dark_aim and hit:  # recent results count most
                 self.worked[c] = (self.worked.get(c, 0) + k.dark - before[c]) / 2
             if hit or before[c]:
-                changes.append([list(c), before[c], hit, answers[c], k.dark])
+                changes.append([list(c), before[c], hit, torn, answers[c], k.dark])
         self.ledger.write("light", tick=self.tick_no, changes=changes)
 
     def _eight(self):
-        if self.watershed is None and self.reserve <= 0:
-            self.on["VIII"], self.watershed = False, self.tick_no
-            self.ledger.write("eight_yields", tick=self.tick_no)
-            self.ledger.write("judgment", tick=self.tick_no, of=["V", "VI"], verdict=V7.NO.name)
-        elif self.watershed is not None and self.returned is None and self.dark_ground >= self.d.return_percent:
+        if self.watershed is None:
+            if self.reserve <= 0:
+                self.on["VIII"], self.watershed = False, self.tick_no
+                self.ledger.write("eight_yields", tick=self.tick_no)
+                self.ledger.write("judgment", tick=self.tick_no, of=["V", "VI"], verdict=V7.NO.name)
+        elif self.returned is None and self.arrived is None and self.dark_ground >= self.d.return_percent:
             self.on["VIII"], self.returned = True, self.tick_no
             self.ledger.write("eight_returns", tick=self.tick_no, dark_ground=self.dark_ground)
 
     def _nine(self):
-        """IX acts only after judgment, once the effects have stayed gone."""
+        """IX comes after judgment, with VIII, or once dark holds no kingdom.
+
+        It binds V and VI, the effects are swept away, and then, once that has
+        settled, V and VI are eliminated by a separate, approved act.
+        """
+        if self.watershed is None:
+            return
+        self.contained_ticks = 0 if self.dark_ground else self.contained_ticks + 1
+        if self.arrived is None and not self.d.no_finality and (
+                self.returned is not None or self.contained_ticks >= self.d.settle):
+            self.on["IX"], self.arrived = True, self.tick_no
+            self.ledger.write("nine_arrives", tick=self.tick_no, with_eight=self.returned is not None)
         clear = all(k.dark == 0 for k in self.k.values())
-        self.clear_ticks = self.clear_ticks + 1 if clear and self.watershed is not None else 0
-        if self.clear_ticks < self.d.settle:
+        self.clear_ticks = self.clear_ticks + 1 if clear else 0
+        if self.clear_ticks < self.d.settle or not (self.arrived or self.d.no_finality):
             return
         self.on["IX"] = True
         self.ledger.write("effects_eliminated", tick=self.tick_no, settled_for=self.clear_ticks)
@@ -284,24 +312,31 @@ def audit(ledger):
     """Rebuild a run from its receipts alone. Returns a list of problems."""
     problems = [] if ledger.verify() else ["hash chain is broken"]
     dark, watershed, settled, approvals, memory, seen_finality = {}, False, False, set(), 0, False
+    arrived = False
     for r in ledger.receipts:
         event, data = r["event"], r["data"]
         if event == "light":
             touched = set()
-            for cell, before, hit, answer, after in data["changes"]:
+            for cell, before, hit, torn, answer, after in data["changes"]:
                 cell = tuple(cell)
                 touched.add(cell)
                 if dark.get(cell, 0) != before:
                     problems.append(f"tick {data['tick']}: {cell} changed without a receipt")
-                if after != max(0, min(MAX_DARK, before + hit) - answer):
+                if after != max(0, min(MAX_DARK, before + hit) - torn - answer):
                     problems.append(f"tick {data['tick']}: {cell} does not add up")
                 dark[cell] = after
             if any(v for c, v in dark.items() if c not in touched):
                 problems.append(f"tick {data['tick']}: a dark kingdom was left out")
         elif event == "dark":
+            if arrived:
+                problems.append(f"tick {data['tick']}: dark moved after IX bound it")
             if data["memory"] <= memory or data["true"] > data["claimed"]:
                 problems.append(f"tick {data['tick']}: dark phase breaks the rules")
             memory = data["memory"]
+        elif event == "nine_arrives":
+            arrived = True
+            if not watershed:
+                problems.append("IX came before judgment")
         elif event == "judgment":
             watershed = True
         elif event == "effects_eliminated":
@@ -334,20 +369,20 @@ def explain(ledger, window=50):
     events = {r["event"]: r["data"].get("tick") for r in ledger.receipts}
     size = ledger.receipts[0]["data"]["dials"]
     cells = size["width"] * size["height"]
-    held = [sum(c[4] * 2 > VOLUME for c in t["changes"]) for t in lights]
+    held = [sum(c[-1] * 2 > VOLUME for c in t["changes"]) for t in lights]
     peak = max(range(len(held)), key=held.__getitem__)
 
     def pace(ticks):
         """Average true push and answer, per contested kingdom per tick."""
         rows = [c for t in ticks for c in t["changes"] if c[1] or c[2]]
         n = max(1, len(rows))
-        return round(sum(c[2] for c in rows) / n), round(sum(c[3] for c in rows) / n)
+        return round(sum(c[2] for c in rows) / n), round(sum((c[3] + c[4]) for c in rows) / n)
 
     last = lights[-window:]
     remaining = {}
     for t in last:
         for c in t["changes"]:
-            if c[4]:
+            if c[-1]:
                 remaining.setdefault(tuple(c[0]), []).append(c)
     return {
         "finished": events.get("finality"),
@@ -357,8 +392,9 @@ def explain(ledger, window=50):
         "at_peak": pace(lights[max(0, peak - 5):peak + 5]),
         "at_end": pace(last),
         "eight_returned": events.get("eight_returns"),
+        "nine_arrived": events.get("nine_arrives"),
         "still_dark": {
             k: {"ticks_dark": len(v), "push": round(sum(c[2] for c in v) / len(v)),
-                "answer": round(sum(c[3] for c in v) / len(v)), "dark": v[-1][4]}
+                "answer": round(sum((c[3] + c[4]) for c in v) / len(v)), "dark": v[-1][-1]}
             for k, v in sorted(remaining.items(), key=lambda i: -len(i[1]))},
     }
