@@ -1,0 +1,12 @@
+{
+  "module": "hillgenpro",
+  "version": "0.1",
+  "trace": "hg-20260311-162700",
+  "verdict": "Likely",
+  "payload": {
+    "summary": "Generated prototype hill structure",
+    "dimensions": 8,
+    "basis_family": "orthogonal-demo",
+    "falsifiability_note": "Prototype receipt only."
+  }
+}

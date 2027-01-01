@@ -26,7 +26,7 @@ def vector_dimension(v):
         return len(v)
     return None
 def inner_product(v1, v2):
-    if not is_vector(v1) or not is_vector(v2):
+    if not (is_vector(v1) and is_vector(v2)):
         return None
     if len(v1) != len(v2):
         return None
@@ -92,7 +92,7 @@ def orthogonality_report(vectors, tol=1e-9):
         "gram_matrix": gm,
         "orthogonal": off_diag_zero,
         "nonzero_diagonal": diag_nonzero,
-        "orthonormal": off_diag_zero and all(abs(gm[i][i] - 1.0) <= tol for i in range(n))
+        "orthonormal": off_diag_zero and all(abs(gm[i][i] - 1.0) <= tol for i in range(n)),
     }
 def structural_check(candidate):
     report = {
