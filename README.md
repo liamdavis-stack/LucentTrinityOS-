@@ -1,4 +1,15 @@
-# Lucent 2.0 (alpha)
+# Lucent 2.0
+
+**Version 0.1.** The math will be settled for 100% darkness loss and 100% VIII return.
+
+Where that stands in this version:
+
+| Goal | Proved in Coq | Tested | Still to settle |
+|---|---|---|---|
+| 100% darkness loss | The rule for one kingdom | Every run with light's memory and the guaranteed ending on, including 300 hostile ones | One proof for the whole map |
+| 100% VIII return | A countdown that loses at least 1 per tick must end | 100 of 100 runs in each of 6 settings | A proof joining VIII's yield, its return and IX |
+
+That the Python follows the proved rules is tested, not proved.
 
 One core of operators, vectors, gates and receipts, with two things built on it:
 
@@ -30,7 +41,6 @@ In canon, yes. Two different things cause it:
   cannot complete its hold on the map.
 - **IX finishes it.** After judgment, IX binds V and VI, and light sweeps away what is left.
   This part is canon written as a rule, so it is not evidence for itself.
-
 - **VIII always returns,** and IX comes only with it.
 
 Because the ending is guaranteed, winning does not test the other axioms. `experiments/axioms.py`
