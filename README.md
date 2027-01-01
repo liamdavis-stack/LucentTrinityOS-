@@ -31,9 +31,11 @@ In canon, yes. Two different things cause it:
 - **IX finishes it.** After judgment, IX binds V and VI, and light sweeps away what is left.
   This part is canon written as a rule, so it is not evidence for itself.
 
-`proofs/Elimination.v` proves that a bound dark is swept away, and that unlimited light wins
-against any push. The model can still fail if light is nearly powerless and VIII returns too
-late; a test checks that it does. See `docs/ASYMMETRY_AUDIT.md`.
+- **VIII always returns,** and IX comes only with it.
+
+Because the ending is guaranteed, winning does not test the other axioms. `experiments/axioms.py`
+does: it removes the guarantee, then removes axioms. See `docs/ASYMMETRY_AUDIT.md`, including an
+open problem with when VIII yields.
 
 The proof covers the update rule for one kingdom. That the Python follows the rule is tested,
 not proved. This is a result about the model, not evidence about the world.
